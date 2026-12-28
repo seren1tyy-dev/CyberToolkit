@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0
+
+- Added nested JSON document comparison with path-based added/removed/modified findings.
+- Added a self-contained HTML report exporter with HTML escaping and bounded local input.
+- Integrated both tools into the CLI, terminal dashboard, and desktop interface.
+- Added regression tests for JSON changes, invalid input, and HTML injection resistance.
+
+
 ## 0.8.0
 
 - Added an offline IPv4/IPv6 CIDR calculator with network and host details.
