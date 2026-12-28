@@ -25,7 +25,7 @@ CyberToolkit is a beginner-friendly command-line workbench for learning defensiv
 | Network concepts | `ip-info`, `url-check` | Offline IP and URL parsing |
 | Project hygiene | `secret-scan` | Find common secret-like patterns in local text |
 | Developer utilities | `json-check`, `text-stats` | Validate JSON and inspect text files |
-| Environment | `system-info`, `dashboard` | Runtime summary and interactive menu |
+| Auditing | `folder-audit` | Export a read-only JSON hygiene report |\n| Environment | `system-info`, `dashboard` | Runtime summary and interactive menu |
 
 ## Quick start
 
@@ -66,7 +66,7 @@ python cybertoolkit.py verify-manifest ./important-folder baseline.json
 python cybertoolkit.py duplicates ./downloads
 ```
 
-Directory manifests record SHA-256 digests and can later identify added, removed, or changed files. Duplicate detection groups byte-identical files; it never deletes or changes anything. Symlinks and common generated folders are skipped. Keep integrity manifests somewhere separate from the directory being monitored: a manifest is not a digital signature.
+Directory manifests record SHA-256 digests and can later identify added, removed, or changed files. Duplicate detection groups byte-identical files; it never deletes or changes anything. `folder-audit` combines a file summary, duplicate groups, and possible secret-pattern matches into a JSON report. Symlinks and common generated folders are skipped. Keep integrity manifests somewhere separate from the directory being monitored: a manifest is not a digital signature.
 
 ### Offline IP and URL inspection
 
