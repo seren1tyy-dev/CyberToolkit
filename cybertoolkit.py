@@ -30,7 +30,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 CHUNK_SIZE = 1024 * 1024
 MAX_TEXT_SCAN = 2_000_000
 SKIP_DIRS = {".git", ".venv", "__pycache__", "node_modules", ".mypy_cache", ".pytest_cache"}
@@ -940,6 +940,74 @@ def audit_config_file(path: Path) -> dict[str, object]:
             "findings": findings,
             "note": "Read-only heuristic review. Confirm each setting against the intended deployment."}
 
+def audit_requirements_file(path: Path) -> dict[str, object]:
+    """Review a requirements file for reproducibility and supply-chain hygiene."""
+    if not path.is_file() or path.is_symlink():
+        raise ValueError(f"Not a regular, non-symlink file: {path}")
+    if path.stat().st_size > MAX_TEXT_SCAN:
+        raise ValueError(f"Requirements file exceeds the {MAX_TEXT_SCAN}-byte limit.")
+    try:
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeDecodeError) as error:
+        raise ValueError(f"Cannot read requirements file: {error}") from error
+
+    findings: list[dict[str, object]] = []
+    packages_checked = 0
+    for line_number, raw_line in enumerate(lines, 1):
+        entry = raw_line.strip()
+        if not entry or entry.startswith("#"):
+            continue
+        if entry.startswith(("-r ", "--requirement ", "-c ", "--constraint ")):
+            findings.append({"severity": "info", "line": line_number,
+                             "package": "(include)",
+                             "issue": "Referenced requirements/constraints files are not followed automatically."})
+            continue
+        if entry.startswith(("-e ", "--editable ")):
+            findings.append({"severity": "high", "line": line_number,
+                             "package": entry.split(maxsplit=1)[-1],
+                             "issue": "Editable installs can execute code from a mutable local checkout."})
+            continue
+        if entry.startswith("--"):
+            if entry.lower().startswith(("--index-url", "--extra-index-url")) and "http://" in entry.lower():
+                findings.append({"severity": "high", "line": line_number,
+                                 "package": "(package index)",
+                                 "issue": "Package index uses unencrypted HTTP."})
+            continue
+        if entry.startswith(("git+", "hg+", "svn+", "bzr+")) or " @ " in entry:
+            findings.append({"severity": "high", "line": line_number,
+                             "package": entry.split(" @ ", 1)[0],
+                             "issue": "Direct VCS/URL dependency is not a registry-pinned release."})
+            continue
+        if entry.lower().startswith(("http://", "https://", "file:")):
+            findings.append({"severity": "high" if entry.lower().startswith("http://") else "medium",
+                             "line": line_number, "package": "(direct reference)",
+                             "issue": "Direct archive/path dependency bypasses normal package-name pinning."})
+            continue
+
+        package_match = re.match(r"^([A-Za-z0-9][A-Za-z0-9._-]*(?:\[[A-Za-z0-9_,.-]+\])?)(.*)$", entry)
+        if not package_match:
+            findings.append({"severity": "medium", "line": line_number,
+                             "package": "(unparsed)",
+                             "issue": "Requirement syntax could not be classified; review it manually."})
+            continue
+        package, remainder = package_match.groups()
+        packages_checked += 1
+        specifier = remainder.split(";", 1)[0].strip()
+        if not specifier:
+            findings.append({"severity": "medium", "line": line_number,
+                             "package": package, "issue": "Dependency has no version constraint."})
+        elif re.search(r"==\s*[^,;\s]+\*", specifier):
+            findings.append({"severity": "medium", "line": line_number,
+                             "package": package,
+                             "issue": "Wildcard version pin can resolve to different releases over time."})
+        elif not re.match(r"^(?:===|==)\s*[^,;\s]+$", specifier):
+            findings.append({"severity": "low", "line": line_number,
+                             "package": package, "issue": "Dependency is not pinned to one exact version."})
+    return {"file": path.name, "packages_checked": packages_checked,
+            "findings": findings,
+            "note": "Static requirements review only; it does not query vulnerability databases or verify package publishers."}
+
+
 def _flatten_json(value: object, prefix: str = "$") -> dict[str, object]:
     """Flatten JSON containers into stable paths for a readable structural diff."""
     flattened: dict[str, object] = {}
@@ -1031,7 +1099,7 @@ def export_html_report(source: Path, output: Path) -> dict[str, object]:
         "overflow-wrap:anywhere;color:#dbeafe}li{margin:8px 0}footer{color:#94a3b8;"
         "margin-top:24px;font-size:12px}</style></head><body><main>"
         "<h1>CyberToolkit · Local report</h1><p>Generated locally from "
-        + __import__("html").escape(source.name) + ".</p>" + body +
+        + html.escape(source.name) + ".</p>" + body +
         "<footer>Generated by CyberToolkit. Review findings in their original context.</footer>"
         "</main></body></html>")
     try:
@@ -1114,6 +1182,7 @@ def gui() -> int:
         ("CSV auditor", "csv-audit"), ("JSON document diff", "json-diff"),
         ("HTML report exporter", "report-html"),
         ("Configuration security audit", "config-audit"),
+        ("Python dependency review", "requirements-audit"),
         ("Password check", "password-check"), ("Password generator", "password-generate"),
         ("File hash verification", "hash-verify"), ("File SHA-256", "hash-file"), ("File information", "file-info"),
         ("Directory manifest", "hash-dir"), ("Verify manifest", "verify-manifest"),
@@ -1278,6 +1347,8 @@ def build_parser() -> argparse.ArgumentParser:
     csv_audit.add_argument("file", type=Path)
     config_audit = commands.add_parser("config-audit", help="review JSON or INI configuration for risky settings")
     config_audit.add_argument("file", type=Path)
+    requirements_audit = commands.add_parser("requirements-audit", help="review Python requirements for dependency hygiene")
+    requirements_audit.add_argument("file", type=Path)
     json_diff = commands.add_parser("json-diff", help="compare two JSON documents by path")
     json_diff.add_argument("first", type=Path)
     json_diff.add_argument("second", type=Path)
@@ -1335,6 +1406,7 @@ def dashboard() -> int:
         ("38", "JSON document diff", "json-diff"),
         ("39", "HTML report exporter", "report-html"),
         ("41", "Configuration security audit", "config-audit"),
+        ("42", "Python dependency review", "requirements-audit"),
         ("0", "Quit", "quit"),
     ]
     while True:
@@ -1646,6 +1718,19 @@ def main(argv: list[str] | None = None) -> int:
             print("No configured risk patterns detected.")
         print(result["note"])
         return 1 if any(item["severity"] == "high" for item in result["findings"]) else 0
+    if args.command == "requirements-audit":
+        try:
+            result = audit_requirements_file(args.file)
+        except (OSError, ValueError) as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 2
+        print(f"Requirements: {result['file']} • Packages checked: {result['packages_checked']}")
+        for finding in result["findings"]:
+            print(f"[{finding['severity'].upper()}] line {finding['line']} • {finding['package']}: {finding['issue']}")
+        if not result["findings"]:
+            print("No basic dependency hygiene issues detected.")
+        print(result["note"])
+        return 1 if any(item["severity"] in {"high", "medium"} for item in result["findings"]) else 0
     if args.command == "json-diff":
         try:
             result = diff_json_files(args.first, args.second)
