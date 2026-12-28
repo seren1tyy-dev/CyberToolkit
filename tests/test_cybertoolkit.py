@@ -9,6 +9,7 @@ from pathlib import Path
 from cybertoolkit import (
     audit_auth_log, audit_archive, audit_directory, audit_permissions, compare_files, create_manifest, create_trace_snapshot, file_entropy, file_info, find_duplicates, generate_password, encode_base64, decode_base64, convert_timestamp, test_regex, redact_text_file, inspect_file_signature, inspect_ip, inspect_url,
     password_feedback, review_trace, scan_secrets, sha256_file, text_stats, validate_json, verify_manifest,
+    hash_text, encode_hex, decode_hex, defang_ioc, refang_ioc, extract_iocs, inventory_directory,
 )
 
 
@@ -145,6 +146,50 @@ class AddedUtilityTests(unittest.TestCase):
             self.assertEqual(result["redactions"], 1)
             self.assertIn("[REDACTED]", result["preview"])
             self.assertEqual(path.read_text(encoding="utf-8"), original)
+
+
+class IOCAndInventoryTests(unittest.TestCase):
+    def test_hash_text_known_sha256(self):
+        self.assertEqual(
+            hash_text("hello"),
+            "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+        )
+
+    def test_hex_round_trip_and_invalid_input(self):
+        self.assertEqual(decode_hex(encode_hex("sécurité")), "sécurité")
+        with self.assertRaises(ValueError):
+            decode_hex("zz")
+
+    def test_defang_and_refang_round_trip(self):
+        original = "https://example.com/path"
+        self.assertEqual(refang_ioc(defang_ioc(original)), original)
+
+    def test_extract_iocs_finds_and_validates_indicators(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sample.txt"
+            path.write_text(
+                "Visit https://example.com/login and contact analyst@example.org\n"
+                "IPs: 192.0.2.10 and 999.999.999.999\n"
+                + "SHA256: " + "a" * 64,
+                encoding="utf-8",
+            )
+            result = extract_iocs(path)
+            self.assertIn("192.0.2.10", result["indicators"]["ipv4"])
+            self.assertNotIn("999.999.999.999", result["indicators"]["ipv4"])
+            self.assertIn("https://example.com/login", result["indicators"]["url"])
+            self.assertIn("analyst@example.org", result["indicators"]["email"])
+            self.assertIn("a" * 64, result["indicators"]["sha256"])
+
+    def test_inventory_directory_writes_no_target_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "project"
+            root.mkdir()
+            (root / "note.txt").write_text("hello", encoding="utf-8")
+            output = Path(tmp) / "inventory.json"
+            result = inventory_directory(root, output)
+            self.assertEqual(result["total_files"], 1)
+            self.assertEqual(result["files"][0]["path"], "note.txt")
+            self.assertFalse(output.exists())
 
 
 class NetworkParsingTests(unittest.TestCase):
