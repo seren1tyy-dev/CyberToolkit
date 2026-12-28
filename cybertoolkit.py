@@ -8,6 +8,7 @@ import binascii
 import getpass
 import html
 import csv
+import configparser
 import difflib
 import hashlib
 import hmac
@@ -29,7 +30,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-VERSION = "0.10.0"
+VERSION = "0.11.0"
 CHUNK_SIZE = 1024 * 1024
 MAX_TEXT_SCAN = 2_000_000
 SKIP_DIRS = {".git", ".venv", "__pycache__", "node_modules", ".mypy_cache", ".pytest_cache"}
@@ -873,6 +874,74 @@ def audit_csv_file(path: Path) -> dict[str, object]:
 
 
 
+
+def audit_config_file(path: Path) -> dict[str, object]:
+    """Review a local JSON or INI configuration for a few risky settings."""
+    if not path.is_file() or path.is_symlink():
+        raise ValueError(f"Not a regular, non-symlink file: {path}")
+    if path.stat().st_size > MAX_TEXT_SCAN:
+        raise ValueError(f"Configuration exceeds the {MAX_TEXT_SCAN}-byte limit.")
+    suffix = path.suffix.lower()
+    try:
+        raw = path.read_text(encoding="utf-8-sig")
+        if suffix == ".json":
+            data = json.loads(raw)
+            if not isinstance(data, dict):
+                raise ValueError("JSON configuration must have an object at the top level.")
+            settings: list[tuple[str, object]] = []
+
+            def collect(value: object, prefix: str = "") -> None:
+                if isinstance(value, dict):
+                    for key, child in value.items():
+                        collect(child, f"{prefix}.{key}" if prefix else str(key))
+                elif isinstance(value, list):
+                    for index, child in enumerate(value):
+                        collect(child, f"{prefix}[{index}]")
+                else:
+                    settings.append((prefix, value))
+            collect(data)
+            config_type = "JSON"
+        elif suffix in (".ini", ".cfg", ".conf"):
+            parser = configparser.ConfigParser(interpolation=None, strict=True)
+            parser.read_string(raw)
+            settings = [(f"{section}.{key}", value)
+                        for section in parser.sections()
+                        for key, value in parser.items(section)]
+            settings.extend((f"default.{key}", value)
+                            for key, value in parser.defaults().items())
+            config_type = "INI"
+        else:
+            raise ValueError("Supported formats: .json, .ini, .cfg, and .conf.")
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError,
+            configparser.Error) as error:
+        raise ValueError(f"Cannot parse configuration: {error}") from error
+
+    findings: list[dict[str, str]] = []
+    placeholder_values = {"password", "changeme", "change-me", "admin",
+                          "secret", "your-api-key", "example", "test"}
+    for key, value in settings:
+        normalized = key.lower().replace("-", "_")
+        text_value = str(value).strip().lower() if value is not None else ""
+        if normalized.endswith("debug") and value is True or (
+            normalized.endswith("debug") and text_value in {"true", "yes", "1", "on"}
+        ):
+            findings.append({"severity": "medium", "setting": key,
+                             "issue": "Debug mode appears enabled."})
+        if any(part in normalized for part in ("password", "token", "api_key", "secret")):
+            if text_value in placeholder_values:
+                findings.append({"severity": "high", "setting": key,
+                                 "issue": "Credential setting contains a common placeholder/default value."})
+        if ("verify" in normalized and any(part in normalized for part in ("ssl", "tls", "cert"))
+                and (value is False or text_value in {"false", "no", "0", "off"})):
+            findings.append({"severity": "high", "setting": key,
+                             "issue": "TLS/SSL certificate verification appears disabled."})
+        if normalized.endswith(("host", "bind", "listen_address")) and text_value in {"0.0.0.0", "::"}:
+            findings.append({"severity": "medium", "setting": key,
+                             "issue": "Service is configured to listen on every network interface."})
+    return {"file": path.name, "format": config_type, "settings_checked": len(settings),
+            "findings": findings,
+            "note": "Read-only heuristic review. Confirm each setting against the intended deployment."}
+
 def _flatten_json(value: object, prefix: str = "$") -> dict[str, object]:
     """Flatten JSON containers into stable paths for a readable structural diff."""
     flattened: dict[str, object] = {}
@@ -1046,6 +1115,7 @@ def gui() -> int:
         ("Subnet calculator", "subnet-info"), ("Text file diff", "text-diff"),
         ("CSV auditor", "csv-audit"), ("JSON document diff", "json-diff"),
         ("HTML report exporter", "report-html"),
+        ("Configuration security audit", "config-audit"),
         ("Password check", "password-check"), ("Password generator", "password-generate"),
         ("File hash verification", "hash-verify"), ("File SHA-256", "hash-file"), ("File information", "file-info"),
         ("Directory manifest", "hash-dir"), ("Verify manifest", "verify-manifest"),
@@ -1208,6 +1278,8 @@ def build_parser() -> argparse.ArgumentParser:
     diff.add_argument("second", type=Path)
     csv_audit = commands.add_parser("csv-audit", help="check CSV structure and row consistency")
     csv_audit.add_argument("file", type=Path)
+    config_audit = commands.add_parser("config-audit", help="review JSON or INI configuration for risky settings")
+    config_audit.add_argument("file", type=Path)
     json_diff = commands.add_parser("json-diff", help="compare two JSON documents by path")
     json_diff.add_argument("first", type=Path)
     json_diff.add_argument("second", type=Path)
@@ -1264,6 +1336,7 @@ def dashboard() -> int:
         ("37", "CSV auditor", "csv-audit"),
         ("38", "JSON document diff", "json-diff"),
         ("39", "HTML report exporter", "report-html"),
+        ("41", "Configuration security audit", "config-audit"),
         ("0", "Quit", "quit"),
     ]
     while True:
@@ -1561,6 +1634,20 @@ def main(argv: list[str] | None = None) -> int:
         if not result["findings"]:
             print("No basic CSV structure issues found.")
         return 1 if result["findings"] else 0
+    if args.command == "config-audit":
+        try:
+            result = audit_config_file(args.file)
+        except (OSError, ValueError) as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 2
+        print(f"Configuration: {result['file']} • Format: {result['format']}")
+        print(f"Settings checked: {result['settings_checked']} • Findings: {len(result['findings'])}")
+        for finding in result["findings"]:
+            print(f"[{finding['severity'].upper()}] {finding['setting']}: {finding['issue']}")
+        if not result["findings"]:
+            print("No configured risk patterns detected.")
+        print(result["note"])
+        return 1 if any(item["severity"] == "high" for item in result["findings"]) else 0
     if args.command == "json-diff":
         try:
             result = diff_json_files(args.first, args.second)
