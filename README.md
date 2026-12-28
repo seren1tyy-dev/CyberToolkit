@@ -60,8 +60,13 @@ CyberToolkit/
 ├── cybertoolkit.py
 ├── tests/
 │   └── test_cybertoolkit.py
+├── .github/
+│   └── workflows/
+│       └── tests.yml
 ├── README.md
 ├── CONTRIBUTING.md
+├── SECURITY.md
+├── pyproject.toml
 └── .gitignore
 ```
 
@@ -72,12 +77,17 @@ These utilities are intended for learning and for use on files and systems you o
 ## Roadmap
 
 - Add more defensive, local-first learning utilities.
-- Expand automated test coverage.
+- Keep automated tests passing across supported Python versions.
+- Expand defensive, local-first learning utilities.
 - Improve beginner-friendly examples and documentation.
 
 ## Contributing
 
 Issues, suggestions, and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+
+## Security
+
+To report a suspected vulnerability, follow [SECURITY.md](SECURITY.md).
 
 ## License
 
