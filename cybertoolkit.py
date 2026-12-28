@@ -322,8 +322,10 @@ def review_trace(directory: Path, snapshot_path: Path) -> dict[str, object]:
     if not isinstance(expected, dict):
         raise ValueError("Snapshot file inventory is invalid.")
     for name, record in expected.items():
-        if (not isinstance(name, str) or not name or Path(name).is_absolute()
-                or ".." in Path(name).parts or not isinstance(record, dict)
+        if (not isinstance(name, str) or not name or PurePosixPath(name.replace("\\\\", "/")).is_absolute()
+                or ".." in PurePosixPath(name.replace("\\\\", "/")).parts
+                or re.match(r"^[A-Za-z]:", name.replace("\\\\", "/"))
+                or not isinstance(record, dict)
                 or not isinstance(record.get("sha256"), str)
                 or not re.fullmatch(r"[0-9a-f]{64}", record["sha256"])):
             raise ValueError("Snapshot contains an invalid file record.")
@@ -487,7 +489,7 @@ def audit_archive(path: Path, max_entries: int = 10000,
         findings.append({"severity": "high", "issue": "Uncompressed-size limit exceeded",
                          "detail": f"{total_size} bytes; limit is {max_uncompressed}."})
     for member in members:
-        normalized = member.filename.replace("\\\\", "/")
+        normalized = member.filename.replace("\\", "/")
         pure = PurePosixPath(normalized)
         if pure.is_absolute() or ".." in pure.parts or re.match(r"^[A-Za-z]:", normalized):
             findings.append({"severity": "high", "issue": "Unsafe archive path",
