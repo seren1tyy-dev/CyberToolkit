@@ -72,6 +72,14 @@ cybertoolkit report-html review.json --output review.html
 
 Keep the baseline somewhere protected and separate from the folder being monitored. If someone can replace both the folder and baseline, they can undermine the comparison.
 
+### Review Python dependencies
+
+```bash
+cybertoolkit requirements-audit ./requirements.txt
+```
+
+This is a static hygiene check, not a vulnerability database or package reputation scan. It does not install or download packages.
+
 ### Compare configuration files
 
 ```bash
