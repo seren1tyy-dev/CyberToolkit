@@ -556,12 +556,10 @@ class SecretScanTests(unittest.TestCase):
                 verify_file_hash(link, sha256_file(target))
 
     def test_cli_parser_exposes_new_commands(self):
-        parser = build_parser()
+        help_text = build_parser().format_help()
         for command in ("hash-verify", "json-diff", "report-html", "trace-review"):
             with self.subTest(command=command):
-                parsed = parser.parse_args([command, "--help"]) if command != "trace-review" else None
-                if parsed is not None:
-                    self.assertEqual(parsed.command, command)
+                self.assertIn(command, help_text)
 
 if __name__ == "__main__":
     unittest.main()
