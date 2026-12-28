@@ -1019,7 +1019,8 @@ def gui() -> int:
         ("Hex encode", "hex-encode"), ("Hex decode", "hex-decode"),
         ("Directory inventory", "inventory"),
         ("Subnet calculator", "subnet-info"), ("Text file diff", "text-diff"),
-        ("CSV auditor", "csv-audit"),
+        ("CSV auditor", "csv-audit"), ("JSON document diff", "json-diff"),
+        ("HTML report exporter", "report-html"),
         ("Password check", "password-check"), ("Password generator", "password-generate"),
         ("File SHA-256", "hash-file"), ("File information", "file-info"),
         ("Directory manifest", "hash-dir"), ("Verify manifest", "verify-manifest"),
@@ -1178,6 +1179,12 @@ def build_parser() -> argparse.ArgumentParser:
     diff.add_argument("second", type=Path)
     csv_audit = commands.add_parser("csv-audit", help="check CSV structure and row consistency")
     csv_audit.add_argument("file", type=Path)
+    json_diff = commands.add_parser("json-diff", help="compare two JSON documents by path")
+    json_diff.add_argument("first", type=Path)
+    json_diff.add_argument("second", type=Path)
+    html_report = commands.add_parser("report-html", help="render a local JSON report as standalone HTML")
+    html_report.add_argument("file", type=Path)
+    html_report.add_argument("-o", "--output", type=Path, default=Path("cybertoolkit-report.html"))
     commands.add_parser("system-info", help="show basic local runtime information")
     audit = commands.add_parser("folder-audit", help="create a read-only JSON hygiene report for a directory")
     audit.add_argument("directory", type=Path)
@@ -1225,6 +1232,8 @@ def dashboard() -> int:
         ("35", "Subnet calculator", "subnet-info"),
         ("36", "Text file diff", "text-diff"),
         ("37", "CSV auditor", "csv-audit"),
+        ("38", "JSON document diff", "json-diff"),
+        ("39", "HTML report exporter", "report-html"),
         ("0", "Quit", "quit"),
     ]
     while True:
