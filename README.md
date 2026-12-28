@@ -2,18 +2,18 @@
 
 <p align="center">
   <strong>CYBERTOOLKIT</strong><br>
-  <em>A local-first defensive security and developer utility workbench.</em>
+  <em>Local-first defensive security workbench</em>
 </p>
 
 <p align="center">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
-  <img alt="Runtime dependencies" src="https://img.shields.io/badge/runtime%20dependencies-none-2ea44f">
-  <img alt="Privacy" src="https://img.shields.io/badge/privacy-local--only-6f42c1">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.4.0-555">
-  <a href="https://github.com/seren1tyy-dev/CyberToolkit/actions"><img alt="Tests" src="https://github.com/seren1tyy-dev/CyberToolkit/actions/workflows/tests.yml/badge.svg"></a>
+  <img alt="No runtime dependencies" src="https://img.shields.io/badge/runtime%20dependencies-none-2ea44f">
+  <img alt="Local-first" src="https://img.shields.io/badge/privacy-local--first-6f42c1">
+  <img alt="Version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-555">
+  <a href="https://github.com/seren1tyy-dev/CyberToolkit/actions"><img alt="GitHub Actions" src="https://github.com/seren1tyy-dev/CyberToolkit/actions/workflows/tests.yml/badge.svg"></a>
 </p>
 
-CyberToolkit is a beginner-friendly command-line workbench for learning defensive security and useful file-inspection workflows. It is intentionally **local-first**: its tools do not contact remote hosts, upload files, or send telemetry.
+CyberToolkit is a Python workbench for learning defensive security, file integrity, and practical developer hygiene. Its tools are designed to work locally: they do not contact remote hosts, upload files, or send telemetry.
 
 ## At a glance
 
@@ -21,135 +21,150 @@ CyberToolkit is a beginner-friendly command-line workbench for learning defensiv
 |---|---|---|
 | Passwords | `password-check`, `password-generate` | Local feedback and secure random generation |
 | File integrity | `hash-file`, `hash-dir`, `verify-manifest` | SHA-256 fingerprints and change detection |
-| File inspection | `file-info`, `duplicates` | Metadata and identical-file discovery |
+| CyberTrace | `trace-init`, `trace-review` | Explainable local change timeline and prioritization |
+| File inspection | `file-info`, `file-signature`, `duplicates` | Metadata, signatures, and duplicate discovery |
+| Archive safety | `archive-audit` | ZIP metadata checks without extraction |
+| Project hygiene | `secret-scan`, `folder-audit` | Local secret-pattern checks and JSON reports |
+| Developer utilities | `json-check`, `text-stats` | JSON validation and text statistics |
 | Network concepts | `ip-info`, `url-check` | Offline IP and URL parsing |
-| Project hygiene | `secret-scan` | Find common secret-like patterns in local text |
-| Developer utilities | `json-check`, `text-stats` | Validate JSON and inspect text files |
-| Auditing | `folder-audit`, `trace-init`, `trace-review` | Hygiene report and explainable change timeline |\n| File safety | `file-signature`, `archive-audit` | Signature mismatch and ZIP metadata inspection |
-| Environment | `system-info`, `dashboard`, `gui` | Runtime summary, terminal menu and desktop interface |
+| Interfaces | `dashboard`, `gui`, `system-info` | Terminal menu, optional desktop UI, runtime details |
 
 ## Quick start
 
-Requirements: Python 3.10 or newer. No third-party runtime dependencies.
+Requirements: Python 3.10 or newer.
 
 ```bash
 git clone https://github.com/seren1tyy-dev/CyberToolkit.git
 cd CyberToolkit
-python cybertoolkit.py --help
-python cybertoolkit.py dashboard
-python cybertoolkit.py gui
-```
-
-Optional installation:
-
-```bash
 python -m pip install .
 cybertoolkit --help
+cybertoolkit dashboard
+cybertoolkit gui
 ```
+
+If you prefer not to install it, run commands with `python cybertoolkit.py`.
+
+## The original feature: CyberTrace
+
+CyberTrace compares a known local folder baseline with its current state, then creates an ordered, explainable change report. It is built around the question: **what changed, and what should I review first?**
+
+```bash
+# Capture a baseline while the folder is in a known-good state
+cybertoolkit trace-init ./my-project --output ./baseline.json
+
+# Review changes later; optionally export the full JSON report
+cybertoolkit trace-review ./my-project ./baseline.json --output ./review.json
+```
+
+CyberTrace reports added, modified, and removed files. It adds context when a change involves a script/executable extension or a sensitive-looking path, and notes possible secret-pattern matches. Each event includes reasons, a file path, and available modification time.
+
+Its 0–100 score is a transparent prioritization heuristic, **not** a probability, malware verdict, or proof of compromise. A legitimate software update may score highly. Store the baseline separately and protect it: anyone able to rewrite the baseline can undermine the comparison. Full methodology and limitations: [docs/CYBERTRACE.md](docs/CYBERTRACE.md).
 
 ## Tools and examples
 
 ### Password utilities
 
 ```bash
-python cybertoolkit.py password-check
-python cybertoolkit.py password-generate --length 24
+cybertoolkit password-check
+cybertoolkit password-generate --length 24
 ```
 
-The password check is educational feedback, not a crack-time estimator or breach-database lookup. The generator uses Python's `secrets` module. Store generated passwords in a reputable password manager.
+The password check is educational feedback, not a crack-time estimator or breach-database lookup. The generator uses Python's `secrets` module.
 
 ### Integrity and file inspection
 
 ```bash
-python cybertoolkit.py hash-file ./archive.zip
-python cybertoolkit.py file-info ./archive.zip
-python cybertoolkit.py hash-dir ./important-folder --output baseline.json
-python cybertoolkit.py verify-manifest ./important-folder baseline.json
-python cybertoolkit.py duplicates ./downloads
+cybertoolkit hash-file ./archive.zip
+cybertoolkit file-info ./archive.zip
+cybertoolkit hash-dir ./important-folder --output baseline.json
+cybertoolkit verify-manifest ./important-folder baseline.json
+cybertoolkit duplicates ./downloads
+cybertoolkit file-signature ./download.bin
 ```
 
-Directory manifests record SHA-256 digests and can later identify added, removed, or changed files. Duplicate detection groups byte-identical files; it never deletes or changes anything. `folder-audit` combines a file summary, duplicate groups, and possible secret-pattern matches into a JSON report. Symlinks and common generated folders are skipped. Keep integrity manifests somewhere separate from the directory being monitored: a manifest is not a digital signature.
+Manifests use SHA-256 to identify added, removed, and changed files. Duplicate detection never deletes or changes anything. The signature inspector checks a small list of file magic bytes; an unknown signature does not mean a file is safe.
 
-### Offline IP and URL inspection
+### Archive inspection
 
 ```bash
-python cybertoolkit.py ip-info 192.168.1.10
-python cybertoolkit.py url-check https://example.com
-python cybertoolkit.py url-check http://localhost:8080
+cybertoolkit archive-audit ./download.zip
 ```
 
-These commands parse input locally. They do not perform DNS lookups, open URLs, contact IP addresses, follow redirects, locate people, or determine whether a destination is malicious.
+The ZIP auditor checks metadata for path traversal names, unusually high compression ratios, encrypted members, and size/count thresholds. It never extracts files. It is not a malware scanner, and a clean report is not a guarantee that an archive is safe.
 
 ### Local project hygiene
 
 ```bash
-python cybertoolkit.py secret-scan ./my-project
-python cybertoolkit.py json-check ./config.json
-python cybertoolkit.py text-stats ./notes.txt
-python cybertoolkit.py system-info
-python cybertoolkit.py folder-audit ./my-project --output audit.json
+cybertoolkit secret-scan ./my-project
+cybertoolkit folder-audit ./my-project --output audit.json
+cybertoolkit json-check ./config.json
+cybertoolkit text-stats ./notes.txt
+cybertoolkit system-info
 ```
 
-The secret scanner reports only file, line, and pattern category—not the matched value. It is heuristic, can miss credentials, and can produce false positives. If a real credential may have been exposed, rotate it. Avoid scanning folders you are not authorized to inspect. The signature inspector checks a small list of magic bytes and never declares unknown files safe. The ZIP auditor reads archive metadata only; it never extracts content.
+The secret scanner reports only file, line, and pattern category—not the matched secret value. It is heuristic, can miss credentials, and can produce false positives. If a real credential may have been exposed, rotate it. Inspect only files you own or are authorized to assess.
+
+### Offline IP and URL inspection
+
+```bash
+cybertoolkit ip-info 192.168.1.10
+cybertoolkit url-check https://example.com
+```
+
+These commands parse input locally. They do not perform DNS lookups, open URLs, contact IP addresses, follow redirects, or determine whether a destination is malicious.
 
 ## Interfaces
 
-- `python cybertoolkit.py dashboard` opens the interactive terminal menu. Select a tool, enter its arguments, and type `back` to return to the menu.
-- `python cybertoolkit.py gui` opens the optional dark desktop interface built with Tkinter. It lets you select tools, enter arguments, and view output in one window. The password-check input is masked.
+- `cybertoolkit dashboard` opens the numbered terminal menu.
+- `cybertoolkit gui` opens the optional dark desktop interface built with Tkinter. It provides tool selection, an argument field, and an output panel. Password-check input is masked.
+- `cybertoolkit --help` and `cybertoolkit COMMAND --help` show available options.
 
-Tkinter is part of many standard Python distributions, but may need to be installed separately on some Linux systems. If it is unavailable, the command-line tools remain usable.
+Tkinter may need to be installed separately on some Linux distributions. The CLI remains available without it.
 
-## Tests
+## Tests and development
 
 ```bash
 python -m unittest discover -s tests -v
+python -m compileall -q cybertoolkit.py tests
 ```
 
-GitHub Actions runs the unit test suite on Python 3.10, 3.11, 3.12, and 3.13 for pushes and pull requests.
+GitHub Actions runs compilation and unit tests on Python 3.10–3.13 for pushes and pull requests. The project has no third-party runtime dependencies.
 
 ## Project structure
 
 ```text
 CyberToolkit/
 ├── .github/workflows/tests.yml
+├── docs/CYBERTRACE.md
 ├── tests/test_cybertoolkit.py
 ├── cybertoolkit.py
 ├── README.md
+├── CHANGELOG.md
 ├── CONTRIBUTING.md
 ├── SECURITY.md
-├── pyproject.toml
-└── .gitignore
+└── pyproject.toml
 ```
 
 ## Principles and limitations
 
-- **Local-only by design:** no telemetry and no network requests from the tools.
-- **Small footprint:** Python standard library only at runtime.
-- **Defensive scope:** inspect files and input you own or are authorized to assess.
-- **Honest output:** heuristics are clues, not security verdicts.
-- **No destructive actions:** duplicate detection and scans do not modify target files.
-
-CyberToolkit is a learning project, not a replacement for professional security products, endpoint protection, or a full audit.
+- Local-first: no telemetry or network requests from the tools.
+- Read-only inspection: scanners and archive checks do not modify target content.
+- Explainable heuristics: findings include their reason and limitations.
+- Defensive scope: use only on files and systems you own or are authorized to inspect.
+- Not a replacement for endpoint protection, forensic tooling, or a professional security audit.
 
 ## Roadmap
 
-- [x] Password generation and basic feedback
-- [x] SHA-256 file and directory integrity tools
-- [x] IP and URL offline inspection
-- [x] Local secret-pattern scan
-- [x] Duplicate-file discovery
-- [x] JSON validation and text statistics
-- [x] Read-only folder hygiene report export\n- [x] CyberTrace explainable change review\n- [x] File signature inspector and ZIP metadata auditor
-- [x] Interactive terminal dashboard
-- [x] Optional desktop GUI (Tkinter)
+- [x] Password utilities, hashing, manifests, IP and URL parsing
+- [x] Secret-pattern scanner, duplicate finder, JSON and text utilities
+- [x] Desktop and terminal interfaces
+- [x] CyberTrace explainable change review
+- [x] File signature and ZIP metadata inspection
 - [x] Unit tests and multi-version CI
-- [ ] Optional exportable audit reports
-- [ ] Configuration profiles and richer terminal output
+- [ ] Signed baselines and configurable ignore rules
+- [ ] Desktop timeline filtering and export profiles
+- [ ] Optional scheduled local snapshots
 
-## Contributing and security
+## Contributing, security, and license
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before proposing changes. For responsible vulnerability reporting, see [SECURITY.md](SECURITY.md).
-
-## License
-
-No license has been added. Standard copyright applies; reuse is not automatically granted.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). No license has been added; standard copyright applies and reuse is not automatically granted.
