@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- Added local file entropy estimation for triage (not a malware verdict).
+- Added Base64 UTF-8 encode/decode helpers, a regex tester, and Unix timestamp conversion.
+- Added offline authentication-log event summaries and a non-destructive secret redaction preview.
+- Added CLI, terminal dashboard, desktop GUI entries, and unit tests for the new utilities.
+
+
 ## 0.5.0
 
 - Added read-only file comparison using size and SHA-256.
