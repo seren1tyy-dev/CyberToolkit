@@ -24,9 +24,15 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Install package
+        run: python -m pip install --no-deps .
       - name: Compile source and tests
         run: python -m compileall -q cybertoolkit.py tests
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
-      - name: Check CLI help
-        run: python cybertoolkit.py --help
+      - name: Check installed CLI
+        run: |
+          cybertoolkit --version
+          cybertoolkit --help
+          cybertoolkit trace-review --help
+          cybertoolkit archive-audit --help
