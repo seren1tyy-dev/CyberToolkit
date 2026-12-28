@@ -500,6 +500,33 @@ class SecretScanTests(unittest.TestCase):
             self.assertEqual(len(findings), 1)
             self.assertEqual(findings[0]["type"], "Generic API token")
 
+    
+    def test_json_diff_reports_nested_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first, second = Path(tmp) / "a.json", Path(tmp) / "b.json"
+            first.write_text('{"user":{"name":"A","age":15},"items":[1]}', encoding="utf-8")
+            second.write_text('{"user":{"name":"B"},"items":[1,2]}', encoding="utf-8")
+            result = diff_json_files(first, second)
+            self.assertEqual(result["added"], 1)
+            self.assertEqual(result["removed"], 1)
+            self.assertEqual(result["modified"], 1)
+
+    def test_json_diff_rejects_invalid_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first, second = Path(tmp) / "a.json", Path(tmp) / "b.json"
+            first.write_text("{bad", encoding="utf-8")
+            second.write_text("{}", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                diff_json_files(first, second)
+
+    def test_html_report_escapes_untrusted_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, output = Path(tmp) / "report.json", Path(tmp) / "report.html"
+            source.write_text('{"message":"<script>alert(1)</script>"}', encoding="utf-8")
+            export_html_report(source, output)
+            html = output.read_text(encoding="utf-8")
+            self.assertNotIn("<script>alert(1)</script>", html)
+            self.assertIn("&lt;script&gt;", html)
 
 if __name__ == "__main__":
     unittest.main()
