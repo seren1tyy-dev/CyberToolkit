@@ -1,10 +1,11 @@
 import json
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 from cybertoolkit import (
-    audit_directory, create_manifest, create_trace_snapshot, file_info, find_duplicates, generate_password, inspect_ip, inspect_url,
+    audit_archive, audit_directory, create_manifest, create_trace_snapshot, file_info, find_duplicates, generate_password, inspect_file_signature, inspect_ip, inspect_url,
     password_feedback, review_trace, scan_secrets, sha256_file, text_stats, validate_json, verify_manifest,
 )
 
@@ -167,6 +168,46 @@ class ExtraUtilityTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify_manifest(root, manifest)
 
+
+
+
+class FileArtifactTests(unittest.TestCase):
+    def test_signature_detects_pdf_and_extension_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "unexpected.bin"
+            path.write_bytes(b"%PDF-1.7 sample")
+            result = inspect_file_signature(path)
+            self.assertEqual(result["detected_type"], "PDF document")
+            self.assertTrue(result["extension_mismatch"])
+
+    def test_signature_unknown_is_not_marked_as_safe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mystery.dat"
+            path.write_bytes(b"not a known signature")
+            result = inspect_file_signature(path)
+            self.assertEqual(result["detected_type"], "Unknown / unsupported signature")
+            self.assertIn("not safe", result["note"])
+
+    def test_archive_audit_does_not_extract_and_detects_traversal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive_path = Path(tmp) / "sample.zip"
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr("../outside.txt", "payload")
+                archive.writestr("docs/readme.txt", "hello")
+            result = audit_archive(archive_path)
+            self.assertFalse(result["safe_to_extract"])
+            self.assertTrue(any(item["issue"] == "Unsafe archive path"
+                                for item in result["findings"]))
+            self.assertFalse((Path(tmp).parent / "outside.txt").exists())
+
+    def test_archive_audit_accepts_simple_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive_path = Path(tmp) / "simple.zip"
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr("readme.txt", "hello")
+            result = audit_archive(archive_path)
+            self.assertTrue(result["safe_to_extract"])
+            self.assertEqual(result["entries"], 1)
 
 
 class CyberTraceTests(unittest.TestCase):
