@@ -9,7 +9,7 @@
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="No runtime dependencies" src="https://img.shields.io/badge/runtime%20dependencies-none-2ea44f">
   <img alt="Local-first" src="https://img.shields.io/badge/privacy-local--first-6f42c1">
-  <img alt="Version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-555">
+  <img alt="Version 0.4.0" src="https://img.shields.io/badge/version-0.5.0-555">
   <img alt="Local tests reported passed by maintainer" src="https://img.shields.io/badge/local%20tests-reported%20passed-2ea44f">
   <a href="https://github.com/seren1tyy-dev/CyberToolkit/actions"><img alt="GitHub Actions" src="https://github.com/seren1tyy-dev/CyberToolkit/actions/workflows/tests.yml/badge.svg"></a>
 </p>
@@ -23,9 +23,9 @@ CyberToolkit is a Python workbench for learning defensive security, file integri
 | Passwords | `password-check`, `password-generate` | Local feedback and secure random generation |
 | File integrity | `hash-file`, `hash-dir`, `verify-manifest` | SHA-256 fingerprints and change detection |
 | CyberTrace | `trace-init`, `trace-review` | Explainable local change timeline and prioritization |
-| File inspection | `file-info`, `file-signature`, `duplicates` | Metadata, signatures, and duplicate discovery |
+| File inspection | `file-info`, `file-signature`, `file-compare`, `duplicates` | Metadata, signatures, file comparison, and duplicate discovery |
 | Archive safety | `archive-audit` | ZIP metadata checks without extraction |
-| Project hygiene | `secret-scan`, `folder-audit` | Local secret-pattern checks and JSON reports |
+| Project hygiene | `secret-scan`, `folder-audit`, `permission-audit` | Local secret-pattern checks, permission review, and JSON reports |
 | Developer utilities | `json-check`, `text-stats` | JSON validation and text statistics |
 | Network concepts | `ip-info`, `url-check` | Offline IP and URL parsing |
 | Interfaces | `dashboard`, `gui`, `system-info` | Terminal menu, optional desktop UI, runtime details |
@@ -81,6 +81,7 @@ cybertoolkit hash-dir ./important-folder --output baseline.json
 cybertoolkit verify-manifest ./important-folder baseline.json
 cybertoolkit duplicates ./downloads
 cybertoolkit file-signature ./download.bin
+cybertoolkit file-compare ./original.bin ./copy.bin
 ```
 
 Manifests use SHA-256 to identify added, removed, and changed files. Duplicate detection never deletes or changes anything. The signature inspector checks a small list of file magic bytes; an unknown signature does not mean a file is safe.
@@ -101,7 +102,10 @@ cybertoolkit folder-audit ./my-project --output audit.json
 cybertoolkit json-check ./config.json
 cybertoolkit text-stats ./notes.txt
 cybertoolkit system-info
+cybertoolkit permission-audit ./my-project --output permissions.json
 ```
+
+The permission auditor checks POSIX file mode bits for world-writable files and group/world-readable sensitive-looking files; it is read-only and reports that detailed checks are unavailable on non-POSIX platforms. `file-compare` compares two regular files using size and SHA-256 without changing either file.
 
 The secret scanner reports only file, line, and pattern category—not the matched secret value. It is heuristic, can miss credentials, and can produce false positives. If a real credential may have been exposed, rotate it. Inspect only files you own or are authorized to assess.
 
@@ -129,7 +133,7 @@ python -m unittest discover -s tests -v
 python -m compileall -q cybertoolkit.py tests
 ```
 
-The maintainer reports that the local test suite passes. The badge above records that local result; it is not a GitHub Actions status. GitHub Actions runs compilation and unit tests on Python 3.10–3.13 for pushes and pull requests, and its latest run is currently failing during the unit-test step, so the automated status badge is intentionally kept separate. The project has no third-party runtime dependencies.
+The maintainer reports that the local test suite passes. The badge above records that local result; it is not a GitHub Actions status. GitHub Actions runs compilation and unit tests on Python 3.10–3.13 for pushes and pull requests, and the latest run is being used to validate the current release, so the automated status badge is intentionally kept separate. The project has no third-party runtime dependencies.
 
 ## Project structure
 
@@ -161,6 +165,7 @@ CyberToolkit/
 - [x] Desktop and terminal interfaces
 - [x] CyberTrace explainable change review
 - [x] File signature and ZIP metadata inspection
+- [x] File-to-file SHA-256 comparison and POSIX permission audit
 - [x] Unit tests and multi-version CI
 - [ ] Signed baselines and configurable ignore rules
 - [ ] Desktop timeline filtering and export profiles
