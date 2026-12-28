@@ -323,8 +323,8 @@ def review_trace(directory: Path, snapshot_path: Path) -> dict[str, object]:
         raise ValueError("Snapshot file inventory is invalid.")
     for name, record in expected.items():
         if (not isinstance(name, str) or not name or PurePosixPath(name.replace("\\", "/")).is_absolute()
-                or ".." in PurePosixPath(name.replace("\\\\", "/")).parts
-                or re.match(r"^[A-Za-z]:", name.replace("\\\\", "/"))
+                or ".." in PurePosixPath(name.replace("\\", "/")).parts
+                or re.match(r"^[A-Za-z]:", name.replace("\\", "/"))
                 or not isinstance(record, dict)
                 or not isinstance(record.get("sha256"), str)
                 or not re.fullmatch(r"[0-9a-f]{64}", record["sha256"])):
