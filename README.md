@@ -32,6 +32,8 @@ CyberToolkit is a Python workbench for learning defensive security, file integri
 
 ## Quick start
 
+For detailed Windows, macOS, and Linux setup instructions and practical workflows, see the [beginner user guide](docs/USER_GUIDE.md).
+
 Requirements: Python 3.10 or newer.
 
 ```bash
@@ -166,6 +168,7 @@ GitHub Actions runs compilation, unit tests, and CLI smoke checks on Python 3.10
 CyberToolkit/
 ├── .github/workflows/tests.yml
 ├── docs/CYBERTRACE.md
+├── docs/USER_GUIDE.md
 ├── tests/test_cybertoolkit.py
 ├── cybertoolkit.py
 ├── README.md
