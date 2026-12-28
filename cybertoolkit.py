@@ -7,6 +7,7 @@ import base64
 import binascii
 import getpass
 import csv
+import difflib
 import hashlib
 import ipaddress
 import os
@@ -26,7 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 CHUNK_SIZE = 1024 * 1024
 MAX_TEXT_SCAN = 2_000_000
 SKIP_DIRS = {".git", ".venv", "__pycache__", "node_modules", ".mypy_cache", ".pytest_cache"}
@@ -783,6 +784,71 @@ def inventory_directory(directory: Path, output: Path | None = None) -> dict[str
             "total_files": len(entries), "total_bytes": sum(item["size_bytes"] for item in entries)}
 
 
+def subnet_info(value: str) -> dict[str, object]:
+    """Explain an IPv4/IPv6 network range without sending traffic."""
+    try:
+        network = ipaddress.ip_network(value, strict=False)
+    except ValueError as error:
+        raise ValueError(f"Invalid network or CIDR: {value}") from error
+    return {
+        "network": str(network),
+        "version": f"IPv{network.version}",
+        "network_address": str(network.network_address),
+        "broadcast_address": str(network.broadcast_address) if network.version == 4 else "N/A",
+        "netmask": str(network.netmask),
+        "prefix_length": network.prefixlen,
+        "total_addresses": network.num_addresses,
+        "usable_hosts": max(0, network.num_addresses - 2) if network.version == 4 and network.prefixlen < 31 else network.num_addresses,
+        "is_private": network.is_private,
+    }
+
+
+def diff_text_files(first: Path, second: Path) -> dict[str, object]:
+    """Produce a unified text diff for two bounded UTF-8 files."""
+    for path in (first, second):
+        if not path.is_file() or path.is_symlink():
+            raise ValueError(f"Not a regular, non-symlink file: {path}")
+        if path.stat().st_size > MAX_TEXT_SCAN:
+            raise ValueError(f"File exceeds the {MAX_TEXT_SCAN}-byte diff limit: {path}")
+    try:
+        left = first.read_text(encoding="utf-8").splitlines()
+        right = second.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError) as error:
+        raise ValueError(f"Cannot read both files as UTF-8 text: {error}") from error
+    diff = list(difflib.unified_diff(left, right, fromfile=str(first), tofile=str(second), lineterm=""))
+    return {"identical": left == right, "added_lines": sum(line.startswith("+") and not line.startswith("+++") for line in diff),
+            "removed_lines": sum(line.startswith("-") and not line.startswith("---") for line in diff),
+            "diff": diff}
+
+
+def audit_csv_file(path: Path) -> dict[str, object]:
+    """Check CSV consistency, blank rows and duplicate header names."""
+    if not path.is_file() or path.is_symlink():
+        raise ValueError(f"Not a regular, non-symlink file: {path}")
+    if path.stat().st_size > MAX_TEXT_SCAN:
+        raise ValueError(f"CSV exceeds the {MAX_TEXT_SCAN}-byte audit limit.")
+    try:
+        with path.open("r", encoding="utf-8-sig", newline="") as stream:
+            rows = list(csv.reader(stream))
+    except (OSError, UnicodeDecodeError, csv.Error) as error:
+        raise ValueError(f"Cannot parse CSV: {error}") from error
+    if not rows:
+        return {"file": path.name, "rows": 0, "columns": 0, "findings": ["CSV is empty."]}
+    header = rows[0]
+    findings = []
+    if len(set(header)) != len(header):
+        findings.append("Duplicate column names in header.")
+    blank_rows = [index + 1 for index, row in enumerate(rows[1:], 1) if not row or all(not cell.strip() for cell in row)]
+    if blank_rows:
+        findings.append(f"Blank data rows at line(s): {', '.join(map(str, blank_rows[:20]))}.")
+    inconsistent = [index + 1 for index, row in enumerate(rows[1:], 1) if row and len(row) != len(header)]
+    if inconsistent:
+        findings.append(f"Rows with a different number of columns: {', '.join(map(str, inconsistent[:20]))}.")
+    return {"file": path.name, "rows": max(0, len(rows) - 1), "columns": len(header),
+            "header": header, "blank_rows": blank_rows, "inconsistent_rows": inconsistent,
+            "findings": findings}
+
+
 def system_info() -> dict[str, str]:
     return {"operating_system": platform.system(), "release": platform.release(),
             "architecture": platform.machine(), "python": platform.python_version(),
@@ -852,6 +918,8 @@ def gui() -> int:
         ("IOC refang", "ioc-refang"), ("Text hasher", "hash-text"),
         ("Hex encode", "hex-encode"), ("Hex decode", "hex-decode"),
         ("Directory inventory", "inventory"),
+        ("Subnet calculator", "subnet-info"), ("Text file diff", "text-diff"),
+        ("CSV auditor", "csv-audit"),
         ("Password check", "password-check"), ("Password generator", "password-generate"),
         ("File SHA-256", "hash-file"), ("File information", "file-info"),
         ("Directory manifest", "hash-dir"), ("Verify manifest", "verify-manifest"),
@@ -1003,6 +1071,13 @@ def build_parser() -> argparse.ArgumentParser:
     inventory = commands.add_parser("inventory", help="create a detailed local file inventory")
     inventory.add_argument("directory", type=Path)
     inventory.add_argument("-o", "--output", type=Path, default=Path("cybertoolkit-inventory.json"))
+    subnet = commands.add_parser("subnet-info", help="calculate network and host details from CIDR")
+    subnet.add_argument("network")
+    diff = commands.add_parser("text-diff", help="compare two UTF-8 text files")
+    diff.add_argument("first", type=Path)
+    diff.add_argument("second", type=Path)
+    csv_audit = commands.add_parser("csv-audit", help="check CSV structure and row consistency")
+    csv_audit.add_argument("file", type=Path)
     commands.add_parser("system-info", help="show basic local runtime information")
     audit = commands.add_parser("folder-audit", help="create a read-only JSON hygiene report for a directory")
     audit.add_argument("directory", type=Path)
@@ -1047,6 +1122,9 @@ def dashboard() -> int:
         ("32", "Hex encode", "hex-encode"),
         ("33", "Hex decode", "hex-decode"),
         ("34", "Directory inventory", "inventory"),
+        ("35", "Subnet calculator", "subnet-info"),
+        ("36", "Text file diff", "text-diff"),
+        ("37", "CSV auditor", "csv-audit"),
         ("0", "Quit", "quit"),
     ]
     while True:
@@ -1303,6 +1381,36 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Files: {result['total_files']} • Total bytes: {result['total_bytes']}")
         print(f"Read errors: {len(result['errors'])}")
         return 0
+    if args.command == "subnet-info":
+        try:
+            result = subnet_info(args.network)
+        except ValueError as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 2
+        for key, value in result.items():
+            print(f"{key.replace('_', ' ').title():24} {value}")
+        return 0
+    if args.command == "text-diff":
+        try:
+            result = diff_text_files(args.first, args.second)
+        except (OSError, ValueError) as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
+        print(f"Identical: {result['identical']} • +{result['added_lines']} / -{result['removed_lines']}")
+        print("\n".join(result["diff"]) if result["diff"] else "No differences.")
+        return 0 if result["identical"] else 1
+    if args.command == "csv-audit":
+        try:
+            result = audit_csv_file(args.file)
+        except (OSError, ValueError) as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
+        print(f"Rows: {result['rows']} • Columns: {result['columns']}")
+        for finding in result["findings"]:
+            print(f"[REVIEW] {finding}")
+        if not result["findings"]:
+            print("No basic CSV structure issues found.")
+        return 1 if result["findings"] else 0
     if args.command == "system-info":
         for key, value in system_info().items():
             print(f"{key.replace('_', ' ').title():20} {value}")
