@@ -9,7 +9,7 @@
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="No runtime dependencies" src="https://img.shields.io/badge/runtime%20dependencies-none-2ea44f">
   <img alt="Local-first" src="https://img.shields.io/badge/privacy-local--first-6f42c1">
-  <img alt="Version 0.6.0" src="https://img.shields.io/badge/version-0.6.0-555">
+  <img alt="Version 0.7.0" src="https://img.shields.io/badge/version-0.7.0-555">
   <img alt="Local tests reported passed by maintainer" src="https://img.shields.io/badge/local%20tests-reported%20passed-2ea44f">
   <a href="https://github.com/seren1tyy-dev/CyberToolkit/actions"><img alt="GitHub Actions" src="https://github.com/seren1tyy-dev/CyberToolkit/actions/workflows/tests.yml/badge.svg"></a>
 </p>
@@ -23,11 +23,11 @@ CyberToolkit is a Python workbench for learning defensive security, file integri
 | Passwords | `password-check`, `password-generate` | Local feedback and secure random generation |
 | File integrity | `hash-file`, `hash-dir`, `verify-manifest` | SHA-256 fingerprints and change detection |
 | CyberTrace | `trace-init`, `trace-review` | Explainable local change timeline and prioritization |
-| File inspection | `file-info`, `file-signature`, `file-compare`, `duplicates` | Metadata, signatures, file comparison, and duplicate discovery |
+| File inspection | `file-info`, `file-signature`, `file-compare`, `duplicates`, `inventory` | Metadata, signatures, file comparison, duplicate discovery, and SHA-256 inventory |
 | Archive safety | `archive-audit`, `entropy-check` | ZIP metadata and file entropy review |
 | Project hygiene | `secret-scan`, `folder-audit`, `permission-audit`, `redact-preview` | Secret detection, safe redaction preview, permission review, and reports |
-| Developer utilities | `json-check`, `text-stats`, `base64-encode`, `base64-decode`, `regex-test`, `timestamp` | Encoding, pattern testing, time conversion, and text utilities |
-| Network concepts | `ip-info`, `url-check`, `log-audit` | Offline IP/URL parsing and local authentication-log summaries |
+| Developer utilities | `json-check`, `text-stats`, `base64-encode`, `base64-decode`, `hex-encode`, `hex-decode`, `hash-text`, `regex-test`, `timestamp` | Encoding, hashing, pattern testing, time conversion, and text utilities |
+| Network concepts | `ip-info`, `url-check`, `log-audit`, `ioc-extract`, `ioc-defang`, `ioc-refang` | Offline IP/URL parsing, local log summaries, and safe IOC handling |
 | Interfaces | `dashboard`, `gui`, `system-info` | Terminal menu, optional desktop UI, runtime details |
 
 ## Quick start
@@ -110,11 +110,20 @@ cybertoolkit permission-audit ./my-project --output permissions.json
 cybertoolkit redact-preview ./config.txt
 cybertoolkit log-audit ./auth.log
 cybertoolkit entropy-check ./download.bin
+cybertoolkit ioc-extract ./sample-report.txt
+cybertoolkit ioc-defang https://example.com/path
+cybertoolkit ioc-refang hxxps://example[.]com/path
+cybertoolkit hash-text "hello world" --algorithm sha256
+cybertoolkit hex-encode "hello world"
+cybertoolkit hex-decode "68656c6c6f20776f726c64"
+cybertoolkit inventory ./my-project --output inventory.json
 ```
 
 The permission auditor checks POSIX file mode bits for world-writable files and group/world-readable sensitive-looking files; it is read-only and reports that detailed checks are unavailable on non-POSIX platforms. `file-compare` compares two regular files using size and SHA-256 without changing either file.
 
 `entropy-check` reports Shannon byte entropy as a triage hint, not a malware verdict. `log-audit` counts common SSH/PAM-style authentication messages offline; log formats vary. `redact-preview` prints a heuristic redacted preview and never changes the original file. Base64 is encoding, not encryption. `regex-test` runs a pattern against supplied sample text; avoid untrusted pathological expressions.
+
+`ioc-extract` searches a local text file for IP addresses, URLs, domains, email addresses, and SHA-256-like strings; results are pattern matches, not verified threat intelligence, and are not contacted. `ioc-defang` and `ioc-refang` help safely share indicators in reports. `hash-text` hashes UTF-8 input; `hex-encode` and `hex-decode` convert UTF-8 text. `inventory` writes a JSON file listing relative paths, sizes, modification times, and SHA-256 digests.
 
 The secret scanner reports only file, line, and pattern category—not the matched secret value. It is heuristic, can miss credentials, and can produce false positives. If a real credential may have been exposed, rotate it. Inspect only files you own or are authorized to assess.
 
@@ -177,6 +186,7 @@ CyberToolkit/
 - [x] File-to-file SHA-256 comparison and POSIX permission audit
 - [x] Entropy triage, Base64 utilities, regex tester, timestamp conversion
 - [x] Authentication log summary and secret redaction preview
+- [x] IOC extraction/defanging, text hashing, hex conversion, and directory inventory
 - [x] Unit tests and multi-version CI
 - [ ] Signed baselines and configurable ignore rules
 - [ ] Desktop timeline filtering and export profiles
