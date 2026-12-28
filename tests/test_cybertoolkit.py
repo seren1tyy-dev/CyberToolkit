@@ -200,6 +200,17 @@ class FileArtifactTests(unittest.TestCase):
                                 for item in result["findings"]))
             self.assertFalse((Path(tmp).parent / "outside.txt").exists())
 
+    def test_archive_audit_respects_entry_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive_path = Path(tmp) / "many.zip"
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr("a.txt", "a")
+                archive.writestr("b.txt", "b")
+            result = audit_archive(archive_path, max_entries=1)
+            self.assertFalse(result["safe_to_extract"])
+            self.assertTrue(any(item["issue"] == "Entry-count limit exceeded"
+                                for item in result["findings"]))
+
     def test_archive_audit_accepts_simple_archive(self):
         with tempfile.TemporaryDirectory() as tmp:
             archive_path = Path(tmp) / "simple.zip"
@@ -254,6 +265,18 @@ class CyberTraceTests(unittest.TestCase):
             self.assertGreaterEqual(report["risk_score"], 25)
             event = report["events"][0]
             self.assertIn("sensitive", " ".join(event["reasons"]).lower())
+
+    def test_trace_rejects_windows_parent_path_in_snapshot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root = base / "workspace"
+            root.mkdir()
+            snapshot = base / "trace.json"
+            data = create_trace_snapshot(root, snapshot)
+            data["files"] = {"..\\outside.txt": {"sha256": "0" * 64}}
+            snapshot.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                review_trace(root, snapshot)
 
     def test_trace_clean_folder_has_zero_score(self):
         with tempfile.TemporaryDirectory() as tmp:
