@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.12.0
+
+- Added `requirements-audit` for Python dependency pinning, direct references, editable installs, and insecure package indexes.
+- Added regression coverage for common requirements-file hygiene issues and unsafe file inputs.
+- Fixed HTML report source-name escaping to use the standard imported HTML module.
+- Corrected command documentation and CI smoke-check formatting.
+
+## 0.11.0
+
+- Added read-only JSON/INI configuration review for debug mode, placeholder credentials, TLS verification, and wildcard listeners.
+- Integrated configuration review into CLI, terminal dashboard, and desktop interface.
+- Added tests for valid and invalid configuration inputs.
+
 ## 0.9.0
 
 - Added nested JSON document comparison with path-based added/removed/modified findings.
