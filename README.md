@@ -1,88 +1,121 @@
 # CyberToolkit
 
-A beginner-friendly, local-first collection of cybersecurity learning utilities written in Python. The project is designed to make basic defensive concepts understandable through small, testable command-line tools.
+<p align="center">
+  <strong>CYBERTOOLKIT</strong><br>
+  <em>A local-first defensive security workbench for curious beginners.</em>
+</p>
 
-## Features
+<p align="center">
+  <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
+  <img alt="Dependencies" src="https://img.shields.io/badge/runtime%20dependencies-none-2ea44f">
+  <img alt="Security approach" src="https://img.shields.io/badge/design-offline--first-6f42c1">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.2.0-555">
+</p>
 
-| Command | Purpose |
-| --- | --- |
-| `password-check` | Gives basic length and character-variety feedback. Input is hidden and never transmitted. |
-| `password-generate` | Generates random passwords using Python's cryptographically secure `secrets` module. |
-| `hash-file` | Calculates a local file's SHA-256 digest for integrity comparison. |
-| `ip-info` | Describes an IPv4 or IPv6 address using Python's offline IP address parser. |
-| `url-check` | Flags a few URL hygiene issues without opening or contacting the URL. |
+CyberToolkit is a small Python workbench for learning practical defensive-security concepts. It combines password utilities, file integrity checks, basic network-address parsing, and local text-file hygiene checks. It is designed to be understandable, testable, and safe to run on your own machine.
 
-## Requirements
+## ✦ Feature overview
 
-- Python 3.10 or newer
-- No third-party runtime dependencies
+| Tool | What it does |
+|---|---|
+| `dashboard` | Opens a guided terminal menu. |
+| `password-check` | Gives basic password-length and character-group feedback; input stays hidden. |
+| `password-generate` | Generates a random password using Python's secure `secrets` module. |
+| `hash-file` | Calculates a file's SHA-256 digest. |
+| `file-info` | Displays size, extension, modification time, and SHA-256. |
+| `hash-dir` | Creates a JSON SHA-256 manifest for a directory. |
+| `verify-manifest` | Detects added, missing, and modified files against a manifest. |
+| `ip-info` | Describes an IPv4/IPv6 address using the local standard library. |
+| `url-check` | Flags a few URL hygiene issues without opening the URL. |
+| `secret-scan` | Looks for common secret-like patterns in local text files. |
 
-## Getting started
+## ✦ Quick start
+
+**Requirements:** Python 3.10+, no third-party runtime dependencies.
 
 ```bash
 git clone https://github.com/seren1tyy-dev/CyberToolkit.git
 cd CyberToolkit
 python cybertoolkit.py --help
+python cybertoolkit.py dashboard
 ```
 
-## Usage
+You can also install the command with pip:
 
-### Check a password
+```bash
+python -m pip install .
+cybertoolkit --help
+```
+
+## ✦ Examples
+
+### Password tools
 
 ```bash
 python cybertoolkit.py password-check
-```
-
-This is a basic educational check. It does not check breach databases, estimate real-world crack time, or replace a password manager.
-
-### Generate a password
-
-```bash
 python cybertoolkit.py password-generate --length 24
 ```
 
-Store generated passwords safely in a password manager and never reuse passwords across services.
+The strength check is educational only: it does not query breach databases or estimate real-world cracking time. Use a password manager and unique passwords.
 
-### Hash a file
+### File integrity
+
+Create a baseline manifest:
 
 ```bash
-python cybertoolkit.py hash-file ./example.txt
+python cybertoolkit.py hash-dir ./important-folder --output baseline.json
 ```
 
-Compare the digest with a value from a trusted source. A hash alone does not prove that a file is safe.
-
-### Inspect an IP address
+Verify it later:
 
 ```bash
-python cybertoolkit.py ip-info 192.168.1.1
-python cybertoolkit.py ip-info 2001:4860:4860::8888
+python cybertoolkit.py verify-manifest ./important-folder baseline.json
 ```
 
-The result is based on Python's local `ipaddress` module. It does not identify a person, device owner, or physical location.
+The report separates added, missing, and modified files. The manifest is a baseline, not a signature: store it somewhere an attacker cannot silently replace alongside the monitored directory. Symlinks and common generated directories are skipped.
 
-### Check a URL without visiting it
+### File information
 
 ```bash
+python cybertoolkit.py file-info ./download.zip
+python cybertoolkit.py hash-file ./download.zip
+```
+
+A matching hash is useful only when compared with a trusted reference. Hashing does not prove that a file is harmless.
+
+### IP and URL inspection
+
+```bash
+python cybertoolkit.py ip-info 192.168.1.10
 python cybertoolkit.py url-check https://example.com
 python cybertoolkit.py url-check http://localhost:8080
 ```
 
-This only parses the text of the URL and reports a few hygiene warnings. It does not resolve DNS, follow redirects, download content, or determine whether a website is malicious.
+These checks are offline parsing helpers. They do not perform DNS lookups, contact hosts, locate people, follow redirects, or decide whether a website is malicious.
 
-## Run tests
+### Local secret-pattern scan
+
+```bash
+python cybertoolkit.py secret-scan ./my-project
+```
+
+The scanner reports file, line, and pattern type—not the matched value. It is a lightweight heuristic, may miss secrets, and can produce false positives. Review findings locally and rotate any credential that may have been exposed.
+
+## ✦ Tests
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions also runs the test suite on Python 3.10, 3.11, 3.12, and 3.13 for pushes and pull requests.
+GitHub Actions runs the unit tests across Python 3.10–3.13 on pushes and pull requests.
 
-## Project structure
+## ✦ Project layout
 
 ```text
 CyberToolkit/
 ├── .github/workflows/tests.yml
-├── tests/test_cybertoolkit.py
+├── tests/
+│   └── test_cybertoolkit.py
 ├── cybertoolkit.py
 ├── README.md
 ├── CONTRIBUTING.md
@@ -91,25 +124,33 @@ CyberToolkit/
 └── .gitignore
 ```
 
-## Responsible use
+## ✦ Design principles
 
-These utilities are intended for learning and defensive use. Only assess systems and data you own or are explicitly authorized to test. CyberToolkit does not perform network scanning, exploitation, remote access, or security verdicts.
+- **Local-first:** no telemetry and no network calls in the tools.
+- **Small dependencies footprint:** Python standard library only at runtime.
+- **Transparent limitations:** heuristic results are never presented as security guarantees.
+- **Defensive scope:** intended for systems and files you own or are authorized to assess.
 
-## Roadmap
+## ✦ Roadmap
 
-- Add a local file-integrity manifest with verification.
-- Improve test coverage and error handling.
-- Add short explanations of the security concepts behind each command.
-- Publish a first release after the project has been tested and reviewed.
+- [x] Password generation and basic feedback
+- [x] SHA-256 file hashing
+- [x] IP and URL parsing helpers
+- [x] Directory integrity manifests
+- [x] Local secret-pattern scanning
+- [x] Unit tests and CI workflow
+- [ ] Optional richer terminal styling
+- [ ] Exportable human-readable audit reports
+- [ ] More robust configuration and dependency checks
 
 ## Contributing
 
-Issues, suggestions, and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Suggestions and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before contributing.
 
 ## Security
 
-To report a suspected vulnerability, follow [SECURITY.md](SECURITY.md).
+For responsible vulnerability reporting, see [SECURITY.md](SECURITY.md).
 
 ## License
 
-No license has been added yet. Until a license is chosen, standard copyright applies and reuse is not automatically granted.
+No license has been added. Standard copyright applies; reuse is not automatically granted.
