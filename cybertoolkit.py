@@ -6,6 +6,7 @@ import argparse
 import base64
 import binascii
 import getpass
+import html
 import csv
 import difflib
 import hashlib
@@ -902,6 +903,8 @@ def export_html_report(source: Path, output: Path) -> dict[str, object]:
         raise ValueError(f"Not a regular, non-symlink report file: {source}")
     if source.resolve() == output.resolve():
         raise ValueError("Input and output report paths must be different.")
+    if output.is_symlink():
+        raise ValueError("Refusing to overwrite a symbolic-link output path.")
     if source.stat().st_size > MAX_TEXT_SCAN:
         raise ValueError(f"Report exceeds the {MAX_TEXT_SCAN}-byte limit.")
     try:
@@ -914,7 +917,7 @@ def export_html_report(source: Path, output: Path) -> dict[str, object]:
             if not value:
                 return "<em>Empty object</em>"
             rows = "".join(
-                "<tr><th>" + __import__("html").escape(str(key)) + "</th><td>" +
+                "<tr><th>" + html.escape(str(key)) + "</th><td>" +
                 render(item) + "</td></tr>" for key, item in value.items()
             )
             return "<table>" + rows + "</table>"
