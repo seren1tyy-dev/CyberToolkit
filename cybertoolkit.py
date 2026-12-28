@@ -13,6 +13,8 @@ import secrets
 import shlex
 import string
 import sys
+import zipfile
+from pathlib import PurePosixPath
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -425,6 +427,88 @@ def review_trace(directory: Path, snapshot_path: Path) -> dict[str, object]:
     }
 
 
+
+
+FILE_SIGNATURES = [
+    (b"\x7fELF", "ELF executable"),
+    (b"MZ", "Windows PE or DOS executable"),
+    (b"PK\x03\x04", "ZIP archive"),
+    (b"\x1f\x8b", "GZIP archive"),
+    (b"%PDF-", "PDF document"),
+    (b"\x89PNG\r\n\x1a\n", "PNG image"),
+    (b"\xff\xd8\xff", "JPEG image"),
+    (b"GIF87a", "GIF image"),
+    (b"GIF89a", "GIF image"),
+    (b"SQLite format 3\x00", "SQLite database"),
+    (b"\\x00asm", "WebAssembly module"),
+]
+
+
+def inspect_file_signature(path: Path) -> dict[str, str | bool]:
+    if not path.is_file() or path.is_symlink():
+        raise ValueError(f"Not a regular, non-symlink file: {path}")
+    with path.open("rb") as stream:
+        header = stream.read(32)
+    detected = next((label for signature, label in FILE_SIGNATURES
+                     if header.startswith(signature)), "Unknown / unsupported signature")
+    extension = path.suffix.lower()
+    mismatch = (
+        detected == "Windows PE or DOS executable" and extension not in {".exe", ".dll", ".sys", ".scr"}
+    ) or (
+        detected == "PDF document" and extension != ".pdf"
+    ) or (
+        detected == "ZIP archive" and extension not in {".zip", ".docx", ".xlsx", ".pptx", ".jar", ".apk"}
+    ) or (
+        detected == "PNG image" and extension != ".png"
+    ) or (
+        detected == "JPEG image" and extension not in {".jpg", ".jpeg"}
+    )
+    return {"file": path.name, "extension": extension or "(none)",
+            "detected_type": detected, "extension_mismatch": mismatch,
+            "note": "Signature checks are partial; unknown does not mean safe."}
+
+
+def audit_archive(path: Path, max_entries: int = 10000,
+                  max_uncompressed: int = 500 * 1024 * 1024) -> dict[str, object]:
+    if not path.is_file() or path.is_symlink():
+        raise ValueError(f"Not a regular, non-symlink file: {path}")
+    try:
+        with zipfile.ZipFile(path) as archive:
+            members = archive.infolist()
+    except (OSError, zipfile.BadZipFile) as error:
+        raise ValueError(f"Cannot inspect ZIP archive: {error}") from error
+
+    findings: list[dict[str, str]] = []
+    total_size = sum(member.file_size for member in members)
+    if len(members) > max_entries:
+        findings.append({"severity": "high", "issue": "Entry-count limit exceeded",
+                         "detail": f"{len(members)} entries; limit is {max_entries}."})
+    if total_size > max_uncompressed:
+        findings.append({"severity": "high", "issue": "Uncompressed-size limit exceeded",
+                         "detail": f"{total_size} bytes; limit is {max_uncompressed}."})
+    for member in members:
+        normalized = member.filename.replace("\\\\", "/")
+        pure = PurePosixPath(normalized)
+        if pure.is_absolute() or ".." in pure.parts or re.match(r"^[A-Za-z]:", normalized):
+            findings.append({"severity": "high", "issue": "Unsafe archive path",
+                             "detail": member.filename[:240]})
+        if member.flag_bits & 0x1:
+            findings.append({"severity": "info", "issue": "Encrypted member",
+                             "detail": member.filename[:240]})
+        ratio = member.file_size / max(member.compress_size, 1)
+        if member.file_size > 1024 * 1024 and ratio > 100:
+            findings.append({"severity": "medium", "issue": "Unusual compression ratio",
+                             "detail": f"{member.filename[:180]} ({ratio:.1f}:1)"})
+    return {
+        "archive": path.name,
+        "entries": len(members),
+        "uncompressed_bytes": total_size,
+        "findings": findings,
+        "safe_to_extract": not any(item["severity"] == "high" for item in findings),
+        "note": "Metadata-only inspection. Nothing was extracted; this is not a malware scan.",
+    }
+
+
 def validate_json(path: Path) -> dict[str, object]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -511,6 +595,7 @@ def gui() -> int:
               font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(0, 10))
     tools = [
         ("CyberTrace baseline", "trace-init"), ("CyberTrace review", "trace-review"),
+        ("File signature inspector", "file-signature"), ("ZIP archive audit", "archive-audit"),
         ("Password check", "password-check"), ("Password generator", "password-generate"),
         ("File SHA-256", "hash-file"), ("File information", "file-info"),
         ("Directory manifest", "hash-dir"), ("Verify manifest", "verify-manifest"),
@@ -619,6 +704,10 @@ def build_parser() -> argparse.ArgumentParser:
     trace_review.add_argument("directory", type=Path)
     trace_review.add_argument("snapshot", type=Path)
     trace_review.add_argument("-o", "--output", type=Path)
+    signature = commands.add_parser("file-signature", help="identify common file signatures and extension mismatches")
+    signature.add_argument("file", type=Path)
+    archive = commands.add_parser("archive-audit", help="inspect ZIP metadata without extracting files")
+    archive.add_argument("file", type=Path)
     commands.add_parser("system-info", help="show basic local runtime information")
     audit = commands.add_parser("folder-audit", help="create a read-only JSON hygiene report for a directory")
     audit.add_argument("directory", type=Path)
@@ -645,6 +734,8 @@ def dashboard() -> int:
         ("14", "Folder hygiene report", "folder-audit"),
         ("15", "CyberTrace baseline", "trace-init"),
         ("16", "CyberTrace review", "trace-review"),
+        ("17", "File signature inspector", "file-signature"),
+        ("18", "ZIP archive audit", "archive-audit"),
         ("0", "Quit", "quit"),
     ]
     while True:
@@ -806,6 +897,26 @@ def main(argv: list[str] | None = None) -> int:
         for key, value in system_info().items():
             print(f"{key.replace('_', ' ').title():20} {value}")
         return 0
+    if args.command == "file-signature":
+        try:
+            result = inspect_file_signature(args.file)
+        except (OSError, ValueError) as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
+        for key, value in result.items():
+            print(f"{key.replace('_', ' ').title():20} {value}")
+        return 0
+    if args.command == "archive-audit":
+        try:
+            result = audit_archive(args.file)
+        except ValueError as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
+        print(f"Archive: {result['archive']} • Entries: {result['entries']} • Uncompressed: {result['uncompressed_bytes']} bytes")
+        for finding in result["findings"]:
+            print(f"[{finding['severity'].upper()}] {finding['issue']}: {finding['detail']}")
+        print(result["note"])
+        return 1 if not result["safe_to_extract"] else 0
     if args.command == "folder-audit":
         try:
             report = audit_directory(args.directory)
