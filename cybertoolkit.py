@@ -6,6 +6,7 @@ import argparse
 import getpass
 import hashlib
 import ipaddress
+import os
 import json
 import platform
 import re
@@ -21,7 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 CHUNK_SIZE = 1024 * 1024
 MAX_TEXT_SCAN = 2_000_000
 SKIP_DIRS = {".git", ".venv", "__pycache__", "node_modules", ".mypy_cache", ".pytest_cache"}
@@ -126,6 +127,49 @@ def file_info(path: Path) -> dict[str, str | int]:
             "size_bytes": stat.st_size, "modified_utc": datetime.fromtimestamp(
                 stat.st_mtime, timezone.utc).isoformat(timespec="seconds"),
             "sha256": sha256_file(path)}
+
+
+def compare_files(first: Path, second: Path) -> dict[str, object]:
+    """Compare two regular files using size and SHA-256 without changing either."""
+    for path in (first, second):
+        if not path.is_file() or path.is_symlink():
+            raise ValueError(f"Not a regular, non-symlink file: {path}")
+    first_hash, second_hash = sha256_file(first), sha256_file(second)
+    return {
+        "first": str(first), "second": str(second),
+        "first_size": first.stat().st_size, "second_size": second.stat().st_size,
+        "first_sha256": first_hash, "second_sha256": second_hash,
+        "identical": first_hash == second_hash,
+    }
+
+
+def audit_permissions(directory: Path) -> dict[str, object]:
+    """Report potentially risky POSIX permission bits without changing files."""
+    root = directory.resolve()
+    if not root.is_dir():
+        raise ValueError(f"Not a directory: {directory}")
+    if os.name != "posix":
+        return {"directory": str(root), "supported": False, "files_checked": 0,
+                "findings": [],
+                "note": "Detailed POSIX permission auditing is unavailable on this platform."}
+    findings: list[dict[str, str]] = []
+    sensitive_names = {".env", ".htpasswd", "id_rsa", "id_ed25519", "authorized_keys"}
+    files = list(iter_files(root))
+    for path in files:
+        try:
+            mode = path.stat(follow_symlinks=False).st_mode
+        except OSError:
+            continue
+        name = path.relative_to(root).as_posix()
+        if mode & stat.S_IWOTH:
+            findings.append({"severity": "medium", "path": name,
+                             "issue": "World-writable file permissions"})
+        if path.name.lower() in sensitive_names and mode & (stat.S_IRGRP | stat.S_IROTH):
+            findings.append({"severity": "high", "path": name,
+                             "issue": "Sensitive-looking file is readable by group or others"})
+    return {"directory": str(root), "supported": True, "files_checked": len(files),
+            "findings": findings,
+            "note": "Read-only permission review; findings need manual context and remediation."}
 
 
 def iter_files(root: Path):
@@ -618,6 +662,7 @@ def gui() -> int:
     tools = [
         ("CyberTrace baseline", "trace-init"), ("CyberTrace review", "trace-review"),
         ("File signature inspector", "file-signature"), ("ZIP archive audit", "archive-audit"),
+        ("Compare two files", "file-compare"), ("Permission audit", "permission-audit"),
         ("Password check", "password-check"), ("Password generator", "password-generate"),
         ("File SHA-256", "hash-file"), ("File information", "file-info"),
         ("Directory manifest", "hash-dir"), ("Verify manifest", "verify-manifest"),
@@ -732,6 +777,12 @@ def build_parser() -> argparse.ArgumentParser:
     archive.add_argument("file", type=Path)
     archive.add_argument("--max-entries", type=int, default=10000)
     archive.add_argument("--max-uncompressed-mb", type=int, default=500)
+    compare = commands.add_parser("file-compare", help="compare two files by size and SHA-256")
+    compare.add_argument("first", type=Path)
+    compare.add_argument("second", type=Path)
+    permissions = commands.add_parser("permission-audit", help="review risky local POSIX file permissions")
+    permissions.add_argument("directory", type=Path)
+    permissions.add_argument("-o", "--output", type=Path)
     commands.add_parser("system-info", help="show basic local runtime information")
     audit = commands.add_parser("folder-audit", help="create a read-only JSON hygiene report for a directory")
     audit.add_argument("directory", type=Path)
@@ -760,6 +811,8 @@ def dashboard() -> int:
         ("16", "CyberTrace review", "trace-review"),
         ("17", "File signature inspector", "file-signature"),
         ("18", "ZIP archive audit", "archive-audit"),
+        ("19", "Compare two files", "file-compare"),
+        ("20", "Permission audit", "permission-audit"),
         ("0", "Quit", "quit"),
     ]
     while True:
@@ -944,6 +997,36 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[{finding['severity'].upper()}] {finding['issue']}: {finding['detail']}")
         print(result["note"])
         return 1 if not result["safe_to_extract"] else 0
+    if args.command == "file-compare":
+        try:
+            result = compare_files(args.first, args.second)
+        except (OSError, ValueError) as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
+        print("IDENTICAL" if result["identical"] else "DIFFERENT")
+        print(f"First SHA-256:  {result['first_sha256']}")
+        print(f"Second SHA-256: {result['second_sha256']}")
+        print(f"Sizes: {result['first_size']} / {result['second_size']} bytes")
+        return 0 if result["identical"] else 1
+    if args.command == "permission-audit":
+        try:
+            report = audit_permissions(args.directory)
+            if args.output:
+                args.output.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+        except (OSError, ValueError) as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
+        print(f"Permission audit: {args.directory}")
+        if not report["supported"]:
+            print(report["note"])
+            return 0
+        print(f"Files checked: {report['files_checked']} • Findings: {len(report['findings'])}")
+        for finding in report["findings"]:
+            print(f"[{finding['severity'].upper()}] {finding['path']}: {finding['issue']}")
+        if args.output:
+            print(f"Report saved: {args.output}")
+        print(report["note"])
+        return 1 if any(item["severity"] == "high" for item in report["findings"]) else 0
     if args.command == "folder-audit":
         try:
             report = audit_directory(args.directory)
