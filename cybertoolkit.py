@@ -5,10 +5,12 @@ from __future__ import annotations
 import argparse
 import getpass
 import hashlib
+import ipaddress
 import secrets
 import string
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 def password_feedback(password: str) -> tuple[str, list[str]]:
@@ -61,6 +63,58 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def inspect_ip(address: str) -> dict[str, str | bool]:
+    """Describe an IP address using Python's offline ipaddress database."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError as error:
+        raise ValueError(f"Invalid IP address: {address}") from error
+    return {
+        "version": f"IPv{ip.version}",
+        "address": str(ip),
+        "private": ip.is_private,
+        "global": ip.is_global,
+        "loopback": ip.is_loopback,
+        "multicast": ip.is_multicast,
+        "reserved": ip.is_reserved,
+    }
+
+
+def inspect_url(value: str) -> list[str]:
+    """Return offline URL hygiene warnings; never visits or resolves the URL."""
+    candidate = value.strip()
+    if not candidate:
+        raise ValueError("URL cannot be empty.")
+    if "://" not in candidate:
+        candidate = "https://" + candidate
+    try:
+        parsed = urlsplit(candidate)
+        hostname = parsed.hostname
+        # Accessing .port also validates malformed port numbers.
+        _ = parsed.port
+    except ValueError as error:
+        raise ValueError(f"Invalid URL: {error}") from error
+    if parsed.scheme not in ("http", "https") or not hostname:
+        raise ValueError("Enter a valid HTTP or HTTPS URL with a hostname.")
+
+    warnings: list[str] = []
+    if parsed.scheme == "http":
+        warnings.append("The URL uses HTTP, so transport is not encrypted.")
+    if parsed.username is not None or parsed.password is not None:
+        warnings.append("The URL contains embedded credentials; avoid sharing it.")
+    try:
+        host_ip = ipaddress.ip_address(hostname)
+    except ValueError:
+        host_ip = None
+    if hostname.lower() == "localhost" or (host_ip and (
+        host_ip.is_private or host_ip.is_loopback or host_ip.is_link_local
+    )):
+        warnings.append("The hostname points to a local or non-public address.")
+    if not warnings:
+        warnings.append("No basic URL hygiene issue was detected; this is not a safety verdict.")
+    return warnings
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="cybertoolkit",
@@ -72,10 +126,16 @@ def build_parser() -> argparse.ArgumentParser:
     generator = commands.add_parser("password-generate",
                                     help="generate a secure random password")
     generator.add_argument("--length", type=int, default=20,
-                           help="length (minimum 12; default 20)")
+                            help="length (minimum 12; default 20)")
     hasher = commands.add_parser("hash-file",
                                  help="calculate a local file's SHA-256 hash")
     hasher.add_argument("file", type=Path, help="path to the file")
+    ip_parser = commands.add_parser("ip-info",
+                                    help="inspect an IP address offline")
+    ip_parser.add_argument("address", help="IPv4 or IPv6 address")
+    url_parser = commands.add_parser("url-check",
+                                     help="check basic URL hygiene offline")
+    url_parser.add_argument("url", help="HTTP or HTTPS URL")
     return parser
 
 
@@ -102,6 +162,25 @@ def main(argv: list[str] | None = None) -> int:
         except OSError as error:
             print(f"Error: {error}", file=sys.stderr)
             return 1
+        return 0
+    if args.command == "ip-info":
+        try:
+            details = inspect_ip(args.address)
+        except ValueError as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 2
+        for key, value in details.items():
+            print(f"{key}: {value}")
+        return 0
+    if args.command == "url-check":
+        try:
+            warnings = inspect_url(args.url)
+        except ValueError as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 2
+        for warning in warnings:
+            print(f"- {warning}")
+        print("Offline heuristic only: the URL was not opened or contacted.")
         return 0
     return 2
 
