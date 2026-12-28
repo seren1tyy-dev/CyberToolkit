@@ -9,7 +9,7 @@
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="No runtime dependencies" src="https://img.shields.io/badge/runtime%20dependencies-none-2ea44f">
   <img alt="Local-first" src="https://img.shields.io/badge/privacy-local--first-6f42c1">
-  <img alt="Version 0.9.0" src="https://img.shields.io/badge/version-0.9.0-555">
+  <img alt="Version 0.10.0" src="https://img.shields.io/badge/version-0.10.0-555">
   <img alt="Local tests reported passed by maintainer" src="https://img.shields.io/badge/local%20tests-reported%20passed-2ea44f">
   <a href="https://github.com/seren1tyy-dev/CyberToolkit/actions"><img alt="GitHub Actions" src="https://github.com/seren1tyy-dev/CyberToolkit/actions/workflows/tests.yml/badge.svg"></a>
 </p>
@@ -21,7 +21,7 @@ CyberToolkit is a Python workbench for learning defensive security, file integri
 | Area | Commands | Purpose |
 |---|---|---|
 | Passwords | `password-check`, `password-generate` | Local feedback and secure random generation |
-| File integrity | `hash-file`, `hash-dir`, `verify-manifest` | SHA-256 fingerprints and change detection |
+| File integrity | `hash-file`, `hash-verify`, `hash-dir`, `verify-manifest` | SHA-256 fingerprints and change detection |
 | CyberTrace | `trace-init`, `trace-review` | Explainable local change timeline and prioritization |
 | File inspection | `file-info`, `file-signature`, `file-compare`, `duplicates`, `inventory` | Metadata, signatures, file comparison, duplicate discovery, and SHA-256 inventory |
 | Archive safety | `archive-audit`, `entropy-check` | ZIP metadata and file entropy review |
@@ -75,7 +75,7 @@ The password check is educational feedback, not a crack-time estimator or breach
 ### Integrity and file inspection
 
 ```bash
-cybertoolkit hash-file ./archive.zip
+cybertoolkit hash-file ./archive.zip\ncybertoolkit hash-verify ./archive.zip EXPECTED_SHA256
 cybertoolkit file-info ./archive.zip
 cybertoolkit hash-dir ./important-folder --output baseline.json
 cybertoolkit verify-manifest ./important-folder baseline.json
@@ -124,7 +124,7 @@ cybertoolkit json-diff ./config-before.json ./config-after.json
 cybertoolkit report-html ./audit.json --output ./audit.html
 ```
 
-The permission auditor checks POSIX file mode bits for world-writable files and group/world-readable sensitive-looking files; it is read-only and reports that detailed checks are unavailable on non-POSIX platforms. `file-compare` compares two regular files using size and SHA-256 without changing either file.
+The permission auditor checks POSIX file mode bits for world-writable files and group/world-readable sensitive-looking files; it is read-only and reports that detailed checks are unavailable on non-POSIX platforms. `file-compare` compares two regular files using size and SHA-256 without changing either file. `hash-verify` checks a file against a supplied SHA-256, SHA-384, SHA-512, or SHA3-256 digest and never changes the file.
 
 `entropy-check` reports Shannon byte entropy as a triage hint, not a malware verdict. `log-audit` counts common SSH/PAM-style authentication messages offline; log formats vary. `redact-preview` prints a heuristic redacted preview and never changes the original file. Base64 is encoding, not encryption. `regex-test` runs a pattern against supplied sample text; avoid untrusted pathological expressions.
 
