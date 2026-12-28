@@ -232,6 +232,36 @@ def find_duplicates(directory: Path) -> list[list[str]]:
     return sorted(groups)
 
 
+def audit_directory(directory: Path) -> dict[str, object]:
+    root = directory.resolve()
+    if not root.is_dir():
+        raise ValueError(f"Not a directory: {directory}")
+    files = list(iter_files(root))
+    extensions: dict[str, int] = defaultdict(int)
+    total_bytes = 0
+    for path in files:
+        try:
+            total_bytes += path.stat().st_size
+            extensions[path.suffix.lower() or "(no extension)"] += 1
+        except OSError:
+            continue
+    return {
+        "format": "cybertoolkit-audit",
+        "version": 1,
+        "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "directory": str(root),
+        "summary": {"files": len(files), "total_bytes": total_bytes,
+                    "extensions": dict(sorted(extensions.items()))},
+        "duplicate_groups": find_duplicates(root),
+        "possible_secrets": scan_secrets(root),
+        "limitations": [
+            "Local heuristic report; not a professional security audit.",
+            "Secret-pattern matches may be false positives or incomplete.",
+            "Files are inspected locally; no network requests are made.",
+        ],
+    }
+
+
 def validate_json(path: Path) -> dict[str, object]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -304,6 +334,9 @@ def build_parser() -> argparse.ArgumentParser:
     stats = commands.add_parser("text-stats", help="count words, lines, characters and UTF-8 bytes")
     stats.add_argument("file", type=Path)
     commands.add_parser("system-info", help="show basic local runtime information")
+    audit = commands.add_parser("folder-audit", help="create a read-only JSON hygiene report for a directory")
+    audit.add_argument("directory", type=Path)
+    audit.add_argument("-o", "--output", type=Path, default=Path("cybertoolkit-audit.json"))
     return parser
 
 
@@ -323,6 +356,7 @@ def dashboard() -> int:
         ("11", "JSON validator", "json-check"),
         ("12", "Text statistics", "text-stats"),
         ("13", "System information", "system-info"),
+        ("14", "Folder hygiene report", "folder-audit"),
         ("0", "Quit", "quit"),
     ]
     while True:
@@ -481,6 +515,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "system-info":
         for key, value in system_info().items():
             print(f"{key.replace('_', ' ').title():20} {value}")
+        return 0
+    if args.command == "folder-audit":
+        try:
+            report = audit_directory(args.directory)
+            args.output.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+        except (OSError, ValueError) as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
+        summary = report["summary"]
+        print(f"Audit report saved: {args.output}")
+        print(f"Files: {summary['files']} • Bytes: {summary['total_bytes']}")
+        print(f"Duplicate groups: {len(report['duplicate_groups'])} • Possible secret matches: {len(report['possible_secrets'])}")
         return 0
     return 2
 
