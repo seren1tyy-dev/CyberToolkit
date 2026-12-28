@@ -512,7 +512,7 @@ def inspect_file_signature(path: Path) -> dict[str, str | bool]:
     )
     return {"file": path.name, "extension": extension or "(none)",
             "detected_type": detected, "extension_mismatch": mismatch,
-            "note": "Signature checks are partial; unknown does not mean safe."}
+            "note": "Signature checks are partial; unknown signatures are not safe to treat as clean."}
 
 
 def audit_archive(path: Path, max_entries: int = 10000,
