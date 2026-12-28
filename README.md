@@ -10,7 +10,6 @@
   <img alt="No runtime dependencies" src="https://img.shields.io/badge/runtime%20dependencies-none-2ea44f">
   <img alt="Local-first" src="https://img.shields.io/badge/privacy-local--first-6f42c1">
   <img alt="Version 0.11.0" src="https://img.shields.io/badge/version-0.12.0-555">
-  <img alt="Local tests reported passed by maintainer" src="https://img.shields.io/badge/local%20tests-reported%20passed-2ea44f">
   <a href="https://github.com/seren1tyy-dev/CyberToolkit/actions"><img alt="GitHub Actions" src="https://github.com/seren1tyy-dev/CyberToolkit/actions/workflows/tests.yml/badge.svg"></a>
 </p>
 
@@ -26,7 +25,8 @@ CyberToolkit is a Python workbench for learning defensive security, file integri
 | File inspection | `file-info`, `file-signature`, `file-compare`, `duplicates`, `inventory` | Metadata, signatures, file comparison, duplicate discovery, and SHA-256 inventory |
 | Archive safety | `archive-audit`, `entropy-check` | ZIP metadata and file entropy review |
 | Project hygiene | `secret-scan`, `folder-audit`, `permission-audit`, `redact-preview` | Secret detection, safe redaction preview, permission review, and reports |
-| Configuration review | `config-audit` | Local JSON/INI checks for risky deployment settings |\n| Dependency hygiene | `requirements-audit` | Reviews requirements pins, direct references, and editable installs |
+| Configuration review | `config-audit` | Local JSON/INI checks for risky deployment settings |
+| Dependency hygiene | `requirements-audit` | Reviews requirements pins, direct references, and editable installs |
 | Developer utilities | `json-check`, `text-stats`, `text-diff`, `csv-audit`, `base64-encode`, `base64-decode`, `hex-encode`, `hex-decode`, `hash-text`, `regex-test`, `timestamp` | File comparison, CSV validation, encoding, hashing, pattern testing, and time conversion |
 | Network concepts | `ip-info`, `subnet-info`, `url-check`, `log-audit`, `ioc-extract`, `ioc-defang`, `ioc-refang` | Offline IP/CIDR calculations, URL parsing, local log summaries, and safe IOC handling |
 | Interfaces | `dashboard`, `gui`, `system-info` | Terminal menu, optional desktop UI, runtime details |
@@ -126,7 +126,8 @@ cybertoolkit text-diff ./before.txt ./after.txt
 cybertoolkit csv-audit ./dataset.csv
 cybertoolkit json-diff ./config-before.json ./config-after.json
 cybertoolkit report-html ./audit.json --output ./audit.html
-cybertoolkit config-audit ./settings.json\ncybertoolkit requirements-audit ./requirements.txt
+cybertoolkit config-audit ./settings.json
+cybertoolkit requirements-audit ./requirements.txt
 ```
 
 The permission auditor checks POSIX file mode bits for world-writable files and group/world-readable sensitive-looking files; it is read-only and reports that detailed checks are unavailable on non-POSIX platforms. `file-compare` compares two regular files using size and SHA-256 without changing either file. `hash-verify` checks a file against a supplied SHA-256, SHA-384, SHA-512, or SHA3-256 digest and never changes the file.
@@ -170,6 +171,7 @@ GitHub Actions runs compilation, unit tests, and CLI smoke checks on Python 3.10
 ```text
 CyberToolkit/
 ├── .github/workflows/tests.yml
+├── .github/workflows/codeql.yml
 ├── docs/CYBERTRACE.md
 ├── docs/USER_GUIDE.md
 ├── docs/TOOL_REFERENCE.md
@@ -204,6 +206,7 @@ CyberToolkit/
 - [x] Offline subnet calculator, text diff, and CSV structure auditor
 - [x] Nested JSON diff and standalone, HTML-escaped report export
 - [x] JSON/INI configuration risk review
+- [x] Python requirements dependency-hygiene review
 - [x] Unit tests and multi-version CI
 - [ ] Signed baselines and configurable ignore rules
 - [ ] Desktop timeline filtering and export profiles
