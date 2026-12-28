@@ -43,5 +43,6 @@ jobs:
           cybertoolkit hash-verify --help
           cybertoolkit json-diff --help
           cybertoolkit report-html --help\n          cybertoolkit config-audit --help
+          cybertoolkit requirements-audit --help
           cybertoolkit subnet-info --help
           cybertoolkit csv-audit --help
