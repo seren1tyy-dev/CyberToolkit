@@ -10,6 +10,7 @@
   <img alt="No runtime dependencies" src="https://img.shields.io/badge/runtime%20dependencies-none-2ea44f">
   <img alt="Local-first" src="https://img.shields.io/badge/privacy-local--first-6f42c1">
   <img alt="Version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-555">
+  <img alt="Local tests reported passed by maintainer" src="https://img.shields.io/badge/local%20tests-reported%20passed-2ea44f">
   <a href="https://github.com/seren1tyy-dev/CyberToolkit/actions"><img alt="GitHub Actions" src="https://github.com/seren1tyy-dev/CyberToolkit/actions/workflows/tests.yml/badge.svg"></a>
 </p>
 
@@ -128,7 +129,7 @@ python -m unittest discover -s tests -v
 python -m compileall -q cybertoolkit.py tests
 ```
 
-GitHub Actions runs compilation and unit tests on Python 3.10–3.13 for pushes and pull requests. The project has no third-party runtime dependencies.
+The maintainer reports that the local test suite passes. The badge above records that local result; it is not a GitHub Actions status. GitHub Actions runs compilation and unit tests on Python 3.10–3.13 for pushes and pull requests, and its latest run is currently failing during the unit-test step, so the automated status badge is intentionally kept separate. The project has no third-party runtime dependencies.
 
 ## Project structure
 
