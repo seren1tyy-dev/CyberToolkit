@@ -21,7 +21,7 @@ CyberToolkit is a Python workbench for learning defensive security, file integri
 | Area | Commands | Purpose |
 |---|---|---|
 | Passwords | `password-check`, `password-generate` | Local feedback and secure random generation |
-| File integrity | `hash-file`, `hash-verify`, `hash-dir`, `verify-manifest` | SHA-256 fingerprints and change detection |
+| File integrity | `hash-file`, `hash-verify`, `hash-dir`, `verify-manifest` | SHA-256 fingerprints, multi-algorithm verification, and change detection |
 | CyberTrace | `trace-init`, `trace-review` | Explainable local change timeline and prioritization |
 | File inspection | `file-info`, `file-signature`, `file-compare`, `duplicates`, `inventory` | Metadata, signatures, file comparison, duplicate discovery, and SHA-256 inventory |
 | Archive safety | `archive-audit`, `entropy-check` | ZIP metadata and file entropy review |
@@ -158,7 +158,7 @@ python -m unittest discover -s tests -v
 python -m compileall -q cybertoolkit.py tests
 ```
 
-The maintainer reports that the local test suite passes. The badge above records that local result; it is not a GitHub Actions status. GitHub Actions runs compilation and unit tests on Python 3.10–3.13 for pushes and pull requests, and the latest run is being used to validate the current release, so the automated status badge is intentionally kept separate. The project has no third-party runtime dependencies.
+GitHub Actions runs compilation, unit tests, and CLI smoke checks on Python 3.10–3.13 for pushes and pull requests. The status badge reflects the automated workflow. The project has no third-party runtime dependencies.
 
 ## Project structure
 
