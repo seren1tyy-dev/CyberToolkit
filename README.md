@@ -87,7 +87,7 @@ Manifests use SHA-256 to identify added, removed, and changed files. Duplicate d
 ### Archive inspection
 
 ```bash
-cybertoolkit archive-audit ./download.zip
+cybertoolkit archive-audit ./download.zip --max-entries 5000 --max-uncompressed-mb 250
 ```
 
 The ZIP auditor checks metadata for path traversal names, unusually high compression ratios, encrypted members, and size/count thresholds. It never extracts files. It is not a malware scanner, and a clean report is not a guarantee that an archive is safe.
