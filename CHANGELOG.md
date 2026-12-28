@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0
+
+- Added an offline IPv4/IPv6 CIDR calculator with network and host details.
+- Added a unified text diff tool for bounded UTF-8 files.
+- Added a CSV structure auditor for duplicate headers, blank rows, and inconsistent column counts.
+- Integrated the tools into CLI, terminal dashboard, and desktop GUI, with unit tests.
+
+
 ## 0.7.0
 
 - Added local IOC-like string extraction for IPv4 addresses, URLs, domains, email addresses, and SHA-256 strings.
