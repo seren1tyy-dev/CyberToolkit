@@ -34,6 +34,10 @@ jobs:
         run: python -m compileall -q cybertoolkit.py tests
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+      - name: Check package metadata
+        run: python -m pip check
+      - name: Build wheel
+        run: python -m pip wheel --no-deps --wheel-dir dist .
       - name: Check installed CLI
         run: |
           cybertoolkit --version
@@ -42,7 +46,8 @@ jobs:
           cybertoolkit archive-audit --help
           cybertoolkit hash-verify --help
           cybertoolkit json-diff --help
-          cybertoolkit report-html --help\n          cybertoolkit config-audit --help
+          cybertoolkit report-html --help
+          cybertoolkit config-audit --help
           cybertoolkit requirements-audit --help
           cybertoolkit subnet-info --help
           cybertoolkit csv-audit --help
