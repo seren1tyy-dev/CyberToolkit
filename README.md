@@ -25,7 +25,8 @@ CyberToolkit is a beginner-friendly command-line workbench for learning defensiv
 | Network concepts | `ip-info`, `url-check` | Offline IP and URL parsing |
 | Project hygiene | `secret-scan` | Find common secret-like patterns in local text |
 | Developer utilities | `json-check`, `text-stats` | Validate JSON and inspect text files |
-| Auditing | `folder-audit` | Export a read-only JSON hygiene report |\n| Environment | `system-info`, `dashboard` | Runtime summary and interactive menu |
+| Auditing | `folder-audit` | Export a read-only JSON hygiene report |\n| Auditing | `folder-audit` | Export a read-only JSON hygiene report |
+| Environment | `system-info`, `dashboard` | Runtime summary and interactive menu |
 
 ## Quick start
 
@@ -85,6 +86,7 @@ python cybertoolkit.py secret-scan ./my-project
 python cybertoolkit.py json-check ./config.json
 python cybertoolkit.py text-stats ./notes.txt
 python cybertoolkit.py system-info
+python cybertoolkit.py folder-audit ./my-project --output audit.json
 ```
 
 The secret scanner reports only file, line, and pattern category—not the matched value. It is heuristic, can miss credentials, and can produce false positives. If a real credential may have been exposed, rotate it. Avoid scanning folders you are not authorized to inspect.
@@ -133,6 +135,7 @@ CyberToolkit is a learning project, not a replacement for professional security 
 - [x] Local secret-pattern scan
 - [x] Duplicate-file discovery
 - [x] JSON validation and text statistics
+- [x] Read-only folder hygiene report export
 - [x] Interactive terminal dashboard
 - [x] Unit tests and multi-version CI
 - [ ] Optional exportable audit reports
