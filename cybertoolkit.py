@@ -1226,7 +1226,8 @@ def dashboard() -> int:
     options = [
         ("1", "Password strength check", "password-check"),
         ("2", "Secure password generator", "password-generate"),
-        ("3", "File SHA-256", "hash-file"),\n        ("40", "File hash verification", "hash-verify"),
+        ("3", "File SHA-256", "hash-file"),
+        ("40", "File hash verification", "hash-verify"),
         ("4", "Directory integrity manifest", "hash-dir"),
         ("5", "Verify directory integrity", "verify-manifest"),
         ("6", "IP address inspector", "ip-info"),
