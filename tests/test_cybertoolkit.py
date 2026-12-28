@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path
 
 from cybertoolkit import (
-    audit_auth_log, audit_archive, audit_directory, audit_permissions, audit_config_file, compare_files, create_manifest, create_trace_snapshot, file_entropy, file_info, find_duplicates, generate_password, encode_base64, decode_base64, convert_timestamp, test_regex, redact_text_file, inspect_file_signature, inspect_ip, inspect_url,
+    audit_auth_log, audit_archive, audit_directory, audit_permissions, audit_config_file, audit_requirements_file, compare_files, create_manifest, create_trace_snapshot, file_entropy, file_info, find_duplicates, generate_password, encode_base64, decode_base64, convert_timestamp, test_regex, redact_text_file, inspect_file_signature, inspect_ip, inspect_url,
     password_feedback, review_trace, scan_secrets, sha256_file, text_stats, validate_json, verify_manifest,
     hash_text, encode_hex, decode_hex, defang_ioc, refang_ioc, extract_iocs, inventory_directory,
     subnet_info, diff_text_files, audit_csv_file, diff_json_files, export_html_report, verify_file_hash, build_parser,
@@ -255,6 +255,54 @@ class ConfigAuditTests(unittest.TestCase):
             path.write_text("{bad", encoding="utf-8")
             with self.assertRaises(ValueError):
                 audit_config_file(path)
+
+class RequirementsAuditTests(unittest.TestCase):
+    def test_requirements_audit_flags_unpinned_direct_and_editable_entries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "requirements.txt"
+            path.write_text(
+                "requests==2.32.3\\nflask\\nexample==1.*\\n"
+                "demo @ https://example.invalid/demo.whl\\n-e ./local-package\\n",
+                encoding="utf-8",
+            )
+            report = audit_requirements_file(path)
+            self.assertEqual(report["packages_checked"], 3)
+            self.assertEqual(len(report["findings"]), 4)
+            self.assertTrue(any("no version constraint" in item["issue"]
+                                for item in report["findings"]))
+            self.assertTrue(any("Wildcard" in item["issue"]
+                                for item in report["findings"]))
+            self.assertEqual(sum(item["severity"] == "high"
+                                 for item in report["findings"]), 2)
+
+    def test_requirements_audit_notes_nested_files_and_http_index(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "requirements.txt"
+            path.write_text(
+                "-r base.txt\\n--index-url http://packages.example.invalid/simple\\n",
+                encoding="utf-8",
+            )
+            report = audit_requirements_file(path)
+            self.assertEqual(len(report["findings"]), 2)
+            self.assertTrue(any(item["severity"] == "high"
+                                for item in report["findings"]))
+
+    def test_requirements_audit_rejects_symlink_and_invalid_encoding(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            target, link = base / "real.txt", base / "link.txt"
+            target.write_text("requests==2.32.3", encoding="utf-8")
+            try:
+                link.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("Symlinks unavailable")
+            with self.assertRaises(ValueError):
+                audit_requirements_file(link)
+            invalid = base / "invalid.txt"
+            invalid.write_bytes(bytes([255]))
+            with self.assertRaises(ValueError):
+                audit_requirements_file(invalid)
+
 
 class NetworkParsingTests(unittest.TestCase):
     def test_ip_private_and_invalid(self):
@@ -599,7 +647,7 @@ class SecretScanTests(unittest.TestCase):
 
     def test_cli_parser_exposes_new_commands(self):
         help_text = build_parser().format_help()
-        for command in ("hash-verify", "json-diff", "report-html", "trace-review", "config-audit"):
+        for command in ("hash-verify", "json-diff", "report-html", "trace-review", "config-audit", "requirements-audit"):
             with self.subTest(command=command):
                 self.assertIn(command, help_text)
 
