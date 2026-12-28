@@ -10,6 +10,7 @@ from cybertoolkit import (
     audit_auth_log, audit_archive, audit_directory, audit_permissions, compare_files, create_manifest, create_trace_snapshot, file_entropy, file_info, find_duplicates, generate_password, encode_base64, decode_base64, convert_timestamp, test_regex, redact_text_file, inspect_file_signature, inspect_ip, inspect_url,
     password_feedback, review_trace, scan_secrets, sha256_file, text_stats, validate_json, verify_manifest,
     hash_text, encode_hex, decode_hex, defang_ioc, refang_ioc, extract_iocs, inventory_directory,
+    subnet_info, diff_text_files, audit_csv_file,
 )
 
 
@@ -190,6 +191,36 @@ class IOCAndInventoryTests(unittest.TestCase):
             self.assertEqual(result["total_files"], 1)
             self.assertEqual(result["files"][0]["path"], "note.txt")
             self.assertFalse(output.exists())
+
+
+class MoreUtilityTests(unittest.TestCase):
+    def test_subnet_info_ipv4(self):
+        result = subnet_info("192.168.1.23/24")
+        self.assertEqual(result["network"], "192.168.1.0/24")
+        self.assertEqual(result["usable_hosts"], 254)
+
+    def test_subnet_info_rejects_invalid_network(self):
+        with self.assertRaises(ValueError):
+            subnet_info("not-a-network")
+
+    def test_text_diff_finds_added_and_removed_lines(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first, second = Path(tmp) / "a.txt", Path(tmp) / "b.txt"
+            first.write_text("one\ntwo\n", encoding="utf-8")
+            second.write_text("one\nthree\n", encoding="utf-8")
+            result = diff_text_files(first, second)
+            self.assertFalse(result["identical"])
+            self.assertEqual(result["added_lines"], 1)
+            self.assertEqual(result["removed_lines"], 1)
+
+    def test_csv_audit_finds_inconsistent_rows_and_duplicate_headers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "data.csv"
+            path.write_text("name,name,age\nAlice,Smith,17\nBob,18\n", encoding="utf-8")
+            result = audit_csv_file(path)
+            self.assertEqual(result["columns"], 3)
+            self.assertTrue(result["inconsistent_rows"])
+            self.assertTrue(any("Duplicate" in item for item in result["findings"]))
 
 
 class NetworkParsingTests(unittest.TestCase):
