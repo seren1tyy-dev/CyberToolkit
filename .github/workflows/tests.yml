@@ -40,6 +40,7 @@ jobs:
           cybertoolkit --help
           cybertoolkit trace-review --help
           cybertoolkit archive-audit --help
+          cybertoolkit hash-verify --help
           cybertoolkit json-diff --help
           cybertoolkit report-html --help
           cybertoolkit subnet-info --help
