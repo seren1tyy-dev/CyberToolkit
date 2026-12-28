@@ -10,6 +10,7 @@ import html
 import csv
 import difflib
 import hashlib
+import hmac
 import ipaddress
 import os
 import json
@@ -28,7 +29,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-VERSION = "0.8.0"
+VERSION = "0.10.0"
 CHUNK_SIZE = 1024 * 1024
 MAX_TEXT_SCAN = 2_000_000
 SKIP_DIRS = {".git", ".venv", "__pycache__", "node_modules", ".mypy_cache", ".pytest_cache"}
@@ -81,6 +82,27 @@ def sha256_file(path: Path) -> str:
             digest.update(chunk)
     return digest.hexdigest()
 
+
+
+def verify_file_hash(path: Path, expected: str, algorithm: str = "sha256") -> dict[str, object]:
+    """Verify a local file against a supplied digest without modifying it."""
+    allowed = {"sha256", "sha384", "sha512", "sha3_256"}
+    if algorithm not in allowed or algorithm not in hashlib.algorithms_available:
+        raise ValueError(f"Unsupported digest algorithm: {algorithm}")
+    if not re.fullmatch(r"[0-9a-fA-F]+", expected):
+        raise ValueError("Expected digest must contain hexadecimal characters only.")
+    digest = hashlib.new(algorithm)
+    expected = expected.lower()
+    if len(expected) != digest.digest_size * 2:
+        raise ValueError(f"{algorithm} digests must contain {digest.digest_size * 2} hexadecimal characters.")
+    if not path.is_file() or path.is_symlink():
+        raise ValueError(f"Not a regular, non-symlink file: {path}")
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(CHUNK_SIZE), b""):
+            digest.update(chunk)
+    actual = digest.hexdigest()
+    return {"file": str(path), "algorithm": algorithm, "expected": expected,
+            "actual": actual, "matches": hmac.compare_digest(actual, expected)}
 
 def inspect_ip(address: str) -> dict[str, str | bool]:
     try:
@@ -925,7 +947,7 @@ def export_html_report(source: Path, output: Path) -> dict[str, object]:
             if not value:
                 return "<em>Empty list</em>"
             return "<ol>" + "".join("<li>" + render(item) + "</li>" for item in value) + "</ol>"
-        return "<code>" + __import__("html").escape(
+        return "<code>" + html.escape(
             json.dumps(value, ensure_ascii=False) if isinstance(value, str)
             else str(value)
         ) + "</code>"
@@ -1025,7 +1047,7 @@ def gui() -> int:
         ("CSV auditor", "csv-audit"), ("JSON document diff", "json-diff"),
         ("HTML report exporter", "report-html"),
         ("Password check", "password-check"), ("Password generator", "password-generate"),
-        ("File SHA-256", "hash-file"), ("File information", "file-info"),
+        ("File hash verification", "hash-verify"), ("File SHA-256", "hash-file"), ("File information", "file-info"),
         ("Directory manifest", "hash-dir"), ("Verify manifest", "verify-manifest"),
         ("IP inspector", "ip-info"), ("URL hygiene", "url-check"),
         ("Secret pattern scan", "secret-scan"), ("Duplicate finder", "duplicates"),
@@ -1105,6 +1127,10 @@ def build_parser() -> argparse.ArgumentParser:
     gen.add_argument("--length", type=int, default=20)
     hasher = commands.add_parser("hash-file", help="calculate a file SHA-256 digest")
     hasher.add_argument("file", type=Path)
+    hash_verify = commands.add_parser("hash-verify", help="verify a file against an expected digest")
+    hash_verify.add_argument("file", type=Path)
+    hash_verify.add_argument("expected")
+    hash_verify.add_argument("--algorithm", choices=("sha256", "sha384", "sha512", "sha3_256"), default="sha256")
     ip = commands.add_parser("ip-info", help="inspect an IP address offline")
     ip.add_argument("address")
     url = commands.add_parser("url-check", help="check URL hygiene without visiting it")
@@ -1200,7 +1226,7 @@ def dashboard() -> int:
     options = [
         ("1", "Password strength check", "password-check"),
         ("2", "Secure password generator", "password-generate"),
-        ("3", "File SHA-256", "hash-file"),
+        ("3", "File SHA-256", "hash-file"),\n        ("40", "File hash verification", "hash-verify"),
         ("4", "Directory integrity manifest", "hash-dir"),
         ("5", "Verify directory integrity", "verify-manifest"),
         ("6", "IP address inspector", "ip-info"),
@@ -1310,6 +1336,17 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Error: {error}", file=sys.stderr)
             return 1
         return 0
+    if args.command == "hash-verify":
+        try:
+            result = verify_file_hash(args.file, args.expected, args.algorithm)
+        except (OSError, ValueError) as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 2
+        print(f"{result['algorithm'].upper()} verification: {'MATCH' if result['matches'] else 'MISMATCH'}")
+        print(f"File:     {result['file']}")
+        print(f"Expected: {result['expected']}")
+        print(f"Actual:   {result['actual']}")
+        return 0 if result["matches"] else 1
     if args.command == "ip-info":
         try:
             for key, value in inspect_ip(args.address).items():
