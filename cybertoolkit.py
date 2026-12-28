@@ -322,7 +322,7 @@ def review_trace(directory: Path, snapshot_path: Path) -> dict[str, object]:
     if not isinstance(expected, dict):
         raise ValueError("Snapshot file inventory is invalid.")
     for name, record in expected.items():
-        if (not isinstance(name, str) or not name or PurePosixPath(name.replace("\\\\", "/")).is_absolute()
+        if (not isinstance(name, str) or not name or PurePosixPath(name.replace("\\", "/")).is_absolute()
                 or ".." in PurePosixPath(name.replace("\\\\", "/")).parts
                 or re.match(r"^[A-Za-z]:", name.replace("\\\\", "/"))
                 or not isinstance(record, dict)
@@ -710,6 +710,8 @@ def build_parser() -> argparse.ArgumentParser:
     signature.add_argument("file", type=Path)
     archive = commands.add_parser("archive-audit", help="inspect ZIP metadata without extracting files")
     archive.add_argument("file", type=Path)
+    archive.add_argument("--max-entries", type=int, default=10000)
+    archive.add_argument("--max-uncompressed-mb", type=int, default=500)
     commands.add_parser("system-info", help="show basic local runtime information")
     audit = commands.add_parser("folder-audit", help="create a read-only JSON hygiene report for a directory")
     audit.add_argument("directory", type=Path)
@@ -910,7 +912,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "archive-audit":
         try:
-            result = audit_archive(args.file)
+            if args.max_entries < 1 or args.max_uncompressed_mb < 1:
+                raise ValueError("Archive limits must be positive integers.")
+            result = audit_archive(args.file, max_entries=args.max_entries,
+                                   max_uncompressed=args.max_uncompressed_mb * 1024 * 1024)
         except ValueError as error:
             print(f"Error: {error}", file=sys.stderr)
             return 1
