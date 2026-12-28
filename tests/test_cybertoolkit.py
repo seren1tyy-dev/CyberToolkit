@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path
 
 from cybertoolkit import (
-    audit_auth_log, audit_archive, audit_directory, audit_permissions, compare_files, create_manifest, create_trace_snapshot, file_entropy, file_info, find_duplicates, generate_password, encode_base64, decode_base64, convert_timestamp, test_regex, redact_text_file, inspect_file_signature, inspect_ip, inspect_url,
+    audit_auth_log, audit_archive, audit_directory, audit_permissions, audit_config_file, compare_files, create_manifest, create_trace_snapshot, file_entropy, file_info, find_duplicates, generate_password, encode_base64, decode_base64, convert_timestamp, test_regex, redact_text_file, inspect_file_signature, inspect_ip, inspect_url,
     password_feedback, review_trace, scan_secrets, sha256_file, text_stats, validate_json, verify_manifest,
     hash_text, encode_hex, decode_hex, defang_ioc, refang_ioc, extract_iocs, inventory_directory,
     subnet_info, diff_text_files, audit_csv_file, diff_json_files, export_html_report, verify_file_hash, build_parser,
@@ -222,6 +222,39 @@ class MoreUtilityTests(unittest.TestCase):
             self.assertTrue(result["inconsistent_rows"])
             self.assertTrue(any("Duplicate" in item for item in result["findings"]))
 
+
+class ConfigAuditTests(unittest.TestCase):
+    def test_json_config_flags_debug_default_secret_and_tls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "settings.json"
+            path.write_text(json.dumps({
+                "debug": True, "api_key": "changeme",
+                "tls_verify": False, "host": "127.0.0.1"
+            }), encoding="utf-8")
+            report = audit_config_file(path)
+            self.assertEqual(report["format"], "JSON")
+            self.assertEqual(len(report["findings"]), 3)
+            self.assertEqual({item["severity"] for item in report["findings"]},
+                             {"medium", "high"})
+
+    def test_ini_config_flags_wildcard_listener(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "service.ini"
+            path.write_text("[server]\nhost = 0.0.0.0\n", encoding="utf-8")
+            report = audit_config_file(path)
+            self.assertEqual(report["format"], "INI")
+            self.assertEqual(report["findings"][0]["severity"], "medium")
+
+    def test_config_audit_rejects_unsupported_and_invalid_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "settings.yaml"
+            path.write_text("debug: true", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                audit_config_file(path)
+            path = Path(tmp) / "broken.json"
+            path.write_text("{bad", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                audit_config_file(path)
 
 class NetworkParsingTests(unittest.TestCase):
     def test_ip_private_and_invalid(self):
@@ -566,7 +599,7 @@ class SecretScanTests(unittest.TestCase):
 
     def test_cli_parser_exposes_new_commands(self):
         help_text = build_parser().format_help()
-        for command in ("hash-verify", "json-diff", "report-html", "trace-review"):
+        for command in ("hash-verify", "json-diff", "report-html", "trace-review", "config-audit"):
             with self.subTest(command=command):
                 self.assertIn(command, help_text)
 
