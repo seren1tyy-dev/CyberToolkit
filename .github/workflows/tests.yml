@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: cybertoolkit-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -36,3 +40,7 @@ jobs:
           cybertoolkit --help
           cybertoolkit trace-review --help
           cybertoolkit archive-audit --help
+          cybertoolkit json-diff --help
+          cybertoolkit report-html --help
+          cybertoolkit subnet-info --help
+          cybertoolkit csv-audit --help
