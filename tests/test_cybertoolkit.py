@@ -528,5 +528,32 @@ class SecretScanTests(unittest.TestCase):
             self.assertNotIn("<script>alert(1)</script>", html)
             self.assertIn("&lt;script&gt;", html)
 
+    def test_hash_verification_matches_and_rejects_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sample.txt"
+            path.write_text("hello", encoding="utf-8")
+            expected = sha256_file(path)
+            self.assertTrue(verify_file_hash(path, expected)["matches"])
+            self.assertFalse(verify_file_hash(path, "0" * 64)["matches"])
+
+    def test_hash_verification_rejects_bad_digest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sample.txt"
+            path.write_text("hello", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                verify_file_hash(path, "not-a-digest")
+
+    def test_hash_verification_rejects_symlink(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            target, link = base / "target.txt", base / "link.txt"
+            target.write_text("hello", encoding="utf-8")
+            try:
+                link.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("Symlinks unavailable")
+            with self.assertRaises(ValueError):
+                verify_file_hash(link, sha256_file(target))
+
 if __name__ == "__main__":
     unittest.main()
