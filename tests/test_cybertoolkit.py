@@ -261,8 +261,8 @@ class RequirementsAuditTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "requirements.txt"
             path.write_text(
-                "requests==2.32.3\\nflask\\nexample==1.*\\n"
-                "demo @ https://example.invalid/demo.whl\\n-e ./local-package\\n",
+                "requests==2.32.3\nflask\nexample==1.*\n"
+                "demo @ https://example.invalid/demo.whl\n-e ./local-package\n",
                 encoding="utf-8",
             )
             report = audit_requirements_file(path)
@@ -279,7 +279,7 @@ class RequirementsAuditTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "requirements.txt"
             path.write_text(
-                "-r base.txt\\n--index-url http://packages.example.invalid/simple\\n",
+                "-r base.txt\n--index-url http://packages.example.invalid/simple\n",
                 encoding="utf-8",
             )
             report = audit_requirements_file(path)
