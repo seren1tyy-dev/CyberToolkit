@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import getpass
 import hashlib
 import ipaddress
 import os
 import json
+import math
 import platform
 import re
 import secrets
@@ -22,7 +25,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 CHUNK_SIZE = 1024 * 1024
 MAX_TEXT_SCAN = 2_000_000
 SKIP_DIRS = {".git", ".venv", "__pycache__", "node_modules", ".mypy_cache", ".pytest_cache"}
@@ -602,6 +605,90 @@ def text_stats(path: Path) -> dict[str, int]:
             "lines": len(content.splitlines()), "bytes": len(content.encode("utf-8"))}
 
 
+def file_entropy(path: Path) -> dict[str, float | int | str]:
+    """Estimate Shannon entropy of file bytes; not a malware verdict."""
+    if not path.is_file() or path.is_symlink():
+        raise ValueError(f"Not a regular, non-symlink file: {path}")
+    counts = [0] * 256
+    size = 0
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(CHUNK_SIZE), b""):
+            size += len(chunk)
+            for value in chunk:
+                counts[value] += 1
+    entropy = -sum((count / size) * math.log2(count / size)
+                   for count in counts if count) if size else 0.0
+    return {"file": path.name, "size_bytes": size,
+            "entropy_bits_per_byte": round(entropy, 4),
+            "interpretation": "High entropy can occur in compressed or encrypted data; it does not prove malware."}
+
+
+def encode_base64(value: str) -> str:
+    return base64.b64encode(value.encode("utf-8")).decode("ascii")
+
+
+def decode_base64(value: str) -> str:
+    try:
+        return base64.b64decode(value.encode("ascii"), validate=True).decode("utf-8")
+    except (UnicodeEncodeError, binascii.Error, UnicodeDecodeError) as error:
+        raise ValueError("Input is not valid Base64-encoded UTF-8 text.") from error
+
+
+def test_regex(pattern: str, sample: str) -> dict[str, object]:
+    try:
+        compiled = re.compile(pattern)
+    except re.error as error:
+        raise ValueError(f"Invalid regular expression: {error}") from error
+    matches = [{"match": item.group(0), "start": item.start(), "end": item.end()}
+               for item in compiled.finditer(sample)]
+    return {"valid_pattern": True, "matches": matches, "count": len(matches)}
+
+
+def convert_timestamp(value: float) -> dict[str, str | float]:
+    try:
+        converted = datetime.fromtimestamp(value, timezone.utc)
+    except (OverflowError, OSError, ValueError) as error:
+        raise ValueError("Timestamp is outside the supported range.") from error
+    return {"unix_timestamp": value, "utc": converted.isoformat(timespec="seconds")}
+
+
+def redact_text_file(path: Path) -> dict[str, object]:
+    """Return a redacted preview; never overwrite the source file."""
+    if not path.is_file() or path.is_symlink():
+        raise ValueError(f"Not a regular, non-symlink file: {path}")
+    if path.stat().st_size > MAX_TEXT_SCAN:
+        raise ValueError(f"Text file exceeds the {MAX_TEXT_SCAN}-byte preview limit.")
+    try:
+        content = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise ValueError(f"Cannot read UTF-8 text file: {error}") from error
+    count = 0
+    for _, pattern in SECRET_PATTERNS:
+        content, replacements = pattern.subn("[REDACTED]", content)
+        count += replacements
+    return {"file": path.name, "redactions": count, "preview": content,
+            "note": "Preview only; original file was not modified. Pattern matching is heuristic."}
+
+
+def audit_auth_log(path: Path) -> dict[str, object]:
+    """Count common failed/successful SSH/PAM-style log messages offline."""
+    if not path.is_file() or path.is_symlink():
+        raise ValueError(f"Not a regular, non-symlink file: {path}")
+    if path.stat().st_size > 20 * 1024 * 1024:
+        raise ValueError("Log file exceeds the 20 MiB analysis limit.")
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError as error:
+        raise ValueError(f"Cannot read log file: {error}") from error
+    failed = sum(bool(re.search(r"(?i)(failed password|authentication failure|invalid user)", line))
+                 for line in lines)
+    accepted = sum(bool(re.search(r"(?i)(accepted password|accepted publickey|session opened for user)", line))
+                   for line in lines)
+    return {"file": path.name, "lines": len(lines), "failed_authentication_events": failed,
+            "successful_authentication_events": accepted,
+            "note": "Offline pattern counts only; formats vary and counts are not proof of an incident."}
+
+
 def system_info() -> dict[str, str]:
     return {"operating_system": platform.system(), "release": platform.release(),
             "architecture": platform.machine(), "python": platform.python_version(),
@@ -663,6 +750,10 @@ def gui() -> int:
         ("CyberTrace baseline", "trace-init"), ("CyberTrace review", "trace-review"),
         ("File signature inspector", "file-signature"), ("ZIP archive audit", "archive-audit"),
         ("Compare two files", "file-compare"), ("Permission audit", "permission-audit"),
+        ("File entropy", "entropy-check"), ("Base64 encode", "base64-encode"),
+        ("Base64 decode", "base64-decode"), ("Regex tester", "regex-test"),
+        ("Timestamp converter", "timestamp"), ("Auth log audit", "log-audit"),
+        ("Secret redaction preview", "redact-preview"),
         ("Password check", "password-check"), ("Password generator", "password-generate"),
         ("File SHA-256", "hash-file"), ("File information", "file-info"),
         ("Directory manifest", "hash-dir"), ("Verify manifest", "verify-manifest"),
@@ -783,6 +874,21 @@ def build_parser() -> argparse.ArgumentParser:
     permissions = commands.add_parser("permission-audit", help="review risky local POSIX file permissions")
     permissions.add_argument("directory", type=Path)
     permissions.add_argument("-o", "--output", type=Path)
+    entropy = commands.add_parser("entropy-check", help="estimate byte entropy of a local file")
+    entropy.add_argument("file", type=Path)
+    enc = commands.add_parser("base64-encode", help="encode UTF-8 text as Base64")
+    enc.add_argument("text")
+    dec = commands.add_parser("base64-decode", help="decode Base64 UTF-8 text")
+    dec.add_argument("text")
+    regex = commands.add_parser("regex-test", help="test a regular expression against sample text")
+    regex.add_argument("pattern")
+    regex.add_argument("sample")
+    timestamp = commands.add_parser("timestamp", help="convert a Unix timestamp to UTC")
+    timestamp.add_argument("value", type=float)
+    log = commands.add_parser("log-audit", help="count common authentication events in a local log")
+    log.add_argument("file", type=Path)
+    redact = commands.add_parser("redact-preview", help="preview heuristic secret redaction without changing a file")
+    redact.add_argument("file", type=Path)
     commands.add_parser("system-info", help="show basic local runtime information")
     audit = commands.add_parser("folder-audit", help="create a read-only JSON hygiene report for a directory")
     audit.add_argument("directory", type=Path)
@@ -813,6 +919,13 @@ def dashboard() -> int:
         ("18", "ZIP archive audit", "archive-audit"),
         ("19", "Compare two files", "file-compare"),
         ("20", "Permission audit", "permission-audit"),
+        ("21", "File entropy", "entropy-check"),
+        ("22", "Base64 encode", "base64-encode"),
+        ("23", "Base64 decode", "base64-decode"),
+        ("24", "Regex tester", "regex-test"),
+        ("25", "Timestamp converter", "timestamp"),
+        ("26", "Authentication log audit", "log-audit"),
+        ("27", "Secret redaction preview", "redact-preview"),
         ("0", "Quit", "quit"),
     ]
     while True:
@@ -969,6 +1082,62 @@ def main(argv: list[str] | None = None) -> int:
         except ValueError as error:
             print(f"Error: {error}", file=sys.stderr)
             return 2
+        return 0
+    if args.command == "entropy-check":
+        try:
+            result = file_entropy(args.file)
+        except (OSError, ValueError) as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
+        for key, value in result.items():
+            print(f"{key.replace('_', ' ').title():28} {value}")
+        return 0
+    if args.command == "base64-encode":
+        print(encode_base64(args.text))
+        return 0
+    if args.command == "base64-decode":
+        try:
+            print(decode_base64(args.text))
+        except ValueError as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 2
+        return 0
+    if args.command == "regex-test":
+        try:
+            result = test_regex(args.pattern, args.sample)
+        except ValueError as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 2
+        print(f"Matches: {result['count']}")
+        for item in result["matches"]:
+            print(f"  {item['start']}:{item['end']}  {item['match']}")
+        return 0
+    if args.command == "timestamp":
+        try:
+            for key, value in convert_timestamp(args.value).items():
+                print(f"{key}: {value}")
+        except ValueError as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 2
+        return 0
+    if args.command == "log-audit":
+        try:
+            result = audit_auth_log(args.file)
+        except (OSError, ValueError) as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
+        for key, value in result.items():
+            print(f"{key.replace('_', ' ').title():32} {value}")
+        return 0
+    if args.command == "redact-preview":
+        try:
+            result = redact_text_file(args.file)
+        except (OSError, ValueError) as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
+        print(f"Redactions: {result['redactions']} • Original unchanged")
+        print(result["preview"])
+        print(result["note"])
         return 0
     if args.command == "system-info":
         for key, value in system_info().items():
