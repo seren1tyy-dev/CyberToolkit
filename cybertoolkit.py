@@ -262,6 +262,169 @@ def audit_directory(directory: Path) -> dict[str, object]:
     }
 
 
+
+
+TRACE_EXECUTABLES = {".exe", ".dll", ".bat", ".cmd", ".ps1", ".sh", ".py", ".js", ".vbs", ".jar", ".msi"}
+TRACE_SENSITIVE_NAMES = {".env", ".htaccess", "authorized_keys", "id_rsa", "id_ed25519"}
+TRACE_SENSITIVE_PARTS = {"secrets", "credentials", "private", "keys", "ssh"}
+
+
+def create_trace_snapshot(directory: Path, output: Path) -> dict[str, object]:
+    """Capture a local metadata + SHA-256 baseline for explainable drift review."""
+    root = directory.resolve()
+    if not root.is_dir():
+        raise ValueError(f"Not a directory: {directory}")
+    excluded = output.resolve()
+    files: dict[str, dict[str, object]] = {}
+    errors: list[str] = []
+    for path in iter_files(root):
+        if path.resolve() == excluded:
+            continue
+        try:
+            stat = path.stat()
+            files[path.relative_to(root).as_posix()] = {
+                "sha256": sha256_file(path),
+                "size_bytes": stat.st_size,
+                "modified_utc": datetime.fromtimestamp(
+                    stat.st_mtime, timezone.utc
+                ).isoformat(timespec="seconds"),
+            }
+        except OSError as error:
+            errors.append(f"{path.relative_to(root).as_posix()}: {error}")
+    return {
+        "format": "cybertoolkit-trace",
+        "version": 1,
+        "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "root": str(root),
+        "algorithm": "sha256",
+        "files": files,
+        "errors": errors,
+    }
+
+
+def review_trace(directory: Path, snapshot_path: Path) -> dict[str, object]:
+    """Compare a folder to a trace baseline and explain a bounded heuristic score."""
+    root = directory.resolve()
+    if not root.is_dir():
+        raise ValueError(f"Not a directory: {directory}")
+    try:
+        baseline = json.loads(snapshot_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError(f"Cannot read CyberTrace snapshot: {error}") from error
+    if (not isinstance(baseline, dict)
+            or baseline.get("format") != "cybertoolkit-trace"
+            or baseline.get("version") != 1
+            or baseline.get("root") != str(root)):
+        raise ValueError("Invalid snapshot or snapshot belongs to a different directory.")
+    expected = baseline.get("files")
+    if not isinstance(expected, dict):
+        raise ValueError("Snapshot file inventory is invalid.")
+    for name, record in expected.items():
+        if (not isinstance(name, str) or not name or Path(name).is_absolute()
+                or ".." in Path(name).parts or not isinstance(record, dict)
+                or not isinstance(record.get("sha256"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", record["sha256"])):
+            raise ValueError("Snapshot contains an invalid file record.")
+
+    actual: dict[str, dict[str, object]] = {}
+    errors: list[str] = []
+    for path in iter_files(root):
+        if path.resolve() == snapshot_path.resolve():
+            continue
+        try:
+            stat = path.stat()
+            actual[path.relative_to(root).as_posix()] = {
+                "sha256": sha256_file(path),
+                "size_bytes": stat.st_size,
+                "modified_utc": datetime.fromtimestamp(
+                    stat.st_mtime, timezone.utc
+                ).isoformat(timespec="seconds"),
+            }
+        except OSError as error:
+            errors.append(f"{path.relative_to(root).as_posix()}: {error}")
+
+    added = sorted(actual.keys() - expected.keys())
+    removed = sorted(expected.keys() - actual.keys())
+    modified = sorted(
+        name for name in actual.keys() & expected.keys()
+        if actual[name]["sha256"] != expected[name]["sha256"]
+    )
+    events: list[dict[str, object]] = []
+    score = 0
+
+    def add_event(kind: str, name: str, points: int, reasons: list[str]) -> None:
+        nonlocal score
+        score += points
+        events.append({
+            "event": kind,
+            "path": name,
+            "risk_points": points,
+            "reasons": reasons,
+            "modified_utc": actual.get(name, {}).get("modified_utc")
+                or expected.get(name, {}).get("modified_utc"),
+        })
+
+    for kind, names in (("added", added), ("modified", modified), ("removed", removed)):
+        for name in names:
+            suffix = Path(name).suffix.lower()
+            lower_parts = {part.lower() for part in Path(name).parts}
+            reasons = []
+            points = 5 if kind == "removed" else 8
+            if suffix in TRACE_EXECUTABLES:
+                points += 22 if kind == "added" else 17
+                reasons.append("Executable or script-like file extension.")
+            if Path(name).name.lower() in TRACE_SENSITIVE_NAMES or lower_parts & TRACE_SENSITIVE_PARTS:
+                points += 18
+                reasons.append("Path resembles a sensitive configuration or credential location.")
+            if kind == "added":
+                reasons.insert(0, "File was not present in the baseline.")
+            elif kind == "modified":
+                reasons.insert(0, "SHA-256 content fingerprint differs from baseline.")
+            else:
+                reasons.insert(0, "File present in baseline is now missing.")
+            add_event(kind, name, points, reasons)
+
+    secret_findings = scan_secrets(root)
+    if secret_findings:
+        score += min(30, len(secret_findings) * 10)
+        for finding in secret_findings:
+            events.append({
+                "event": "secret-pattern",
+                "path": finding["file"],
+                "risk_points": 0,
+                "reasons": [f"Possible {finding['type']} pattern at line {finding['line']}; review manually."],
+                "modified_utc": actual.get(str(finding["file"]), {}).get("modified_utc"),
+            })
+
+    change_count = len(added) + len(modified) + len(removed)
+    if change_count >= 10:
+        score += 10
+    score = min(100, score)
+    level = "high" if score >= 60 else "medium" if score >= 25 else "low" if score else "none"
+    events.sort(key=lambda item: (
+        str(item.get("modified_utc") or ""),
+        str(item["path"]),
+        str(item["event"]),
+    ))
+    return {
+        "format": "cybertoolkit-trace-review",
+        "version": 1,
+        "reviewed_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "root": str(root),
+        "risk_score": score,
+        "risk_level": level,
+        "summary": {"added": len(added), "modified": len(modified),
+                    "removed": len(removed), "secret_pattern_matches": len(secret_findings),
+                    "events": len(events)},
+        "events": events,
+        "errors": errors,
+        "interpretation": (
+            "Heuristic prioritization only. A high score is not proof of compromise; "
+            "legitimate updates can trigger findings. Review the event explanations."
+        ),
+    }
+
+
 def validate_json(path: Path) -> dict[str, object]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -347,6 +510,7 @@ def gui() -> int:
     ttk.Label(sidebar, text="TOOLS", background=panel, foreground=accent,
               font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(0, 10))
     tools = [
+        ("CyberTrace baseline", "trace-init"), ("CyberTrace review", "trace-review"),
         ("Password check", "password-check"), ("Password generator", "password-generate"),
         ("File SHA-256", "hash-file"), ("File information", "file-info"),
         ("Directory manifest", "hash-dir"), ("Verify manifest", "verify-manifest"),
@@ -448,6 +612,13 @@ def build_parser() -> argparse.ArgumentParser:
     json_cmd.add_argument("file", type=Path)
     stats = commands.add_parser("text-stats", help="count words, lines, characters and UTF-8 bytes")
     stats.add_argument("file", type=Path)
+    trace_init = commands.add_parser("trace-init", help="create a CyberTrace folder baseline")
+    trace_init.add_argument("directory", type=Path)
+    trace_init.add_argument("-o", "--output", type=Path, default=Path("cybertrace-baseline.json"))
+    trace_review = commands.add_parser("trace-review", help="review folder changes against a CyberTrace baseline")
+    trace_review.add_argument("directory", type=Path)
+    trace_review.add_argument("snapshot", type=Path)
+    trace_review.add_argument("-o", "--output", type=Path)
     commands.add_parser("system-info", help="show basic local runtime information")
     audit = commands.add_parser("folder-audit", help="create a read-only JSON hygiene report for a directory")
     audit.add_argument("directory", type=Path)
@@ -472,6 +643,8 @@ def dashboard() -> int:
         ("12", "Text statistics", "text-stats"),
         ("13", "System information", "system-info"),
         ("14", "Folder hygiene report", "folder-audit"),
+        ("15", "CyberTrace baseline", "trace-init"),
+        ("16", "CyberTrace review", "trace-review"),
         ("0", "Quit", "quit"),
     ]
     while True:
@@ -644,6 +817,31 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Audit report saved: {args.output}")
         print(f"Files: {summary['files']} • Bytes: {summary['total_bytes']}")
         print(f"Duplicate groups: {len(report['duplicate_groups'])} • Possible secret matches: {len(report['possible_secrets'])}")
+        return 0
+    if args.command == "trace-init":
+        try:
+            snapshot = create_trace_snapshot(args.directory, args.output)
+            args.output.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
+        except (OSError, ValueError) as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
+        print(f"CyberTrace baseline saved: {args.output}")
+        print(f"Tracked files: {len(snapshot['files'])} • Read errors: {len(snapshot['errors'])}")
+        return 0
+    if args.command == "trace-review":
+        try:
+            report = review_trace(args.directory, args.snapshot)
+            rendered = json.dumps(report, indent=2)
+            if args.output:
+                args.output.write_text(rendered + "\n", encoding="utf-8")
+                print(f"Review report saved: {args.output}")
+            print(f"CyberTrace risk: {report['risk_level'].upper()} ({report['risk_score']}/100)")
+            for event in report["events"]:
+                print(f"  [{event['event']}] {event['path']}: {' '.join(event['reasons'])}")
+            print(report["interpretation"])
+        except (OSError, ValueError) as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
         return 0
     return 2
 
