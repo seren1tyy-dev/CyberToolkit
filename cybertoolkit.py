@@ -11,6 +11,7 @@ import platform
 import re
 import secrets
 import shlex
+import stat
 import string
 import sys
 import zipfile
@@ -480,8 +481,21 @@ def audit_archive(path: Path, max_entries: int = 10000,
     except (OSError, zipfile.BadZipFile) as error:
         raise ValueError(f"Cannot inspect ZIP archive: {error}") from error
 
+    if max_entries < 1 or max_uncompressed < 1:
+        raise ValueError("Archive limits must be positive integers.")
+
     findings: list[dict[str, str]] = []
     total_size = sum(member.file_size for member in members)
+    name_counts: dict[str, int] = defaultdict(int)
+    for member in members:
+        name_counts[member.filename] += 1
+    for name, count in sorted(name_counts.items()):
+        if count > 1:
+            findings.append({
+                "severity": "medium",
+                "issue": "Duplicate archive member name",
+                "detail": f"{name[:200]} appears {count} times.",
+            })
     if len(members) > max_entries:
         findings.append({"severity": "high", "issue": "Entry-count limit exceeded",
                          "detail": f"{len(members)} entries; limit is {max_entries}."})
@@ -491,8 +505,14 @@ def audit_archive(path: Path, max_entries: int = 10000,
     for member in members:
         normalized = member.filename.replace("\\", "/")
         pure = PurePosixPath(normalized)
-        if pure.is_absolute() or ".." in pure.parts or re.match(r"^[A-Za-z]:", normalized):
+        if (pure.is_absolute() or ".." in pure.parts
+                or re.match(r"^[A-Za-z]:", normalized)
+                or normalized.startswith("//")):
             findings.append({"severity": "high", "issue": "Unsafe archive path",
+                             "detail": member.filename[:240]})
+        unix_mode = member.external_attr >> 16
+        if stat.S_ISLNK(unix_mode):
+            findings.append({"severity": "high", "issue": "Symbolic link entry",
                              "detail": member.filename[:240]})
         if member.flag_bits & 0x1:
             findings.append({"severity": "info", "issue": "Encrypted member",
