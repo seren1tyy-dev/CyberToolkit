@@ -519,7 +519,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "folder-audit":
         try:
             report = audit_directory(args.directory)
-            args.output.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+            args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         except (OSError, ValueError) as error:
             print(f"Error: {error}", file=sys.stderr)
             return 1
