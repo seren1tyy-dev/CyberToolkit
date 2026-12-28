@@ -309,7 +309,7 @@ def gui() -> int:
         import io
         import tkinter as tk
         from contextlib import redirect_stderr, redirect_stdout
-        from tkinter import messagebox, ttk
+        from tkinter import ttk
     except ImportError:
         print("Tkinter is unavailable. Use the terminal dashboard instead.", file=sys.stderr)
         return 2
