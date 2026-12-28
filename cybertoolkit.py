@@ -372,7 +372,9 @@ def gui() -> int:
     args_var = tk.StringVar()
     args_entry = ttk.Entry(content, textvariable=args_var)
     args_entry.pack(fill="x")
-    ttk.Label(content, text="Example: ./my-folder  or  ./file.txt --output report.json",
+    command_var.trace_add("write", lambda *_: args_entry.configure(
+        show="•" if command_var.get() == "password-check" else ""))
+    ttk.Label(content, text="Password input is masked for password-check. Example: ./my-folder or ./file.txt",
               style="Muted.TLabel", background=panel).pack(anchor="w", pady=(5, 14))
     output = tk.Text(content, height=18, bg="#070c18", fg="#dbeafe",
                      insertbackground="#ffffff", relief="flat", wrap="word",
