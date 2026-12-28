@@ -32,7 +32,14 @@ All commands are local utilities. Run `cybertoolkit COMMAND --help` for exact ar
 | `entropy-check` | Estimates byte entropy as a triage hint, not a malware verdict. |
 | `report-html` | Renders a JSON report into a standalone HTML document with escaped values. |
 
-## Configuration review\n\n| Command | What it does |\n|---|---|\n| `config-audit` | Reviews JSON and INI configuration for selected risky settings; findings are heuristic. |\n| `requirements-audit` | Reviews Python requirements for weak pins, direct references, editable installs, and insecure HTTP indexes; it does not check CVEs. |\n\n## Data and developer utilities
+## Configuration review
+
+| Command | What it does |
+|---|---|
+| `config-audit` | Reviews JSON and INI configuration for selected risky settings; findings are heuristic. |
+| `requirements-audit` | Reviews Python requirements for weak pins, direct references, editable installs, and insecure HTTP indexes; it does not check CVEs. |
+
+## Data and developer utilities
 
 | Command | What it does |
 |---|---|
