@@ -25,7 +25,7 @@ CyberToolkit is a beginner-friendly command-line workbench for learning defensiv
 | Network concepts | `ip-info`, `url-check` | Offline IP and URL parsing |
 | Project hygiene | `secret-scan` | Find common secret-like patterns in local text |
 | Developer utilities | `json-check`, `text-stats` | Validate JSON and inspect text files |
-| Auditing | `folder-audit` | Export a read-only JSON hygiene report |\n| Auditing | `folder-audit` | Export a read-only JSON hygiene report |
+| Auditing | `folder-audit` | Export a read-only JSON hygiene report |
 | Environment | `system-info`, `dashboard` | Runtime summary and interactive menu |
 
 ## Quick start
