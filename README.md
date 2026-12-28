@@ -9,7 +9,7 @@
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="No runtime dependencies" src="https://img.shields.io/badge/runtime%20dependencies-none-2ea44f">
   <img alt="Local-first" src="https://img.shields.io/badge/privacy-local--first-6f42c1">
-  <img alt="Version 0.5.0" src="https://img.shields.io/badge/version-0.6.0-555">
+  <img alt="Version 0.6.0" src="https://img.shields.io/badge/version-0.6.0-555">
   <img alt="Local tests reported passed by maintainer" src="https://img.shields.io/badge/local%20tests-reported%20passed-2ea44f">
   <a href="https://github.com/seren1tyy-dev/CyberToolkit/actions"><img alt="GitHub Actions" src="https://github.com/seren1tyy-dev/CyberToolkit/actions/workflows/tests.yml/badge.svg"></a>
 </p>
