@@ -528,6 +528,15 @@ class SecretScanTests(unittest.TestCase):
             self.assertNotIn("<script>alert(1)</script>", html)
             self.assertIn("&lt;script&gt;", html)
 
+    def test_json_diff_escapes_pointer_path_segments(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first, second = Path(tmp) / "a.json", Path(tmp) / "b.json"
+            first.write_text('{"a.b":1,"a":{"b":2},"x/y":3,"x~y":4}', encoding="utf-8")
+            second.write_text('{"a.b":1,"a":{"b":2},"x/y":3,"x~y":5}', encoding="utf-8")
+            result = diff_json_files(first, second)
+            self.assertEqual(result["modified"], 1)
+            self.assertEqual(result["changes"][0]["path"], "$/x~0y")
+
     def test_hash_verification_matches_and_rejects_mismatch(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sample.txt"
