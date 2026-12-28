@@ -9,6 +9,7 @@ import ipaddress
 import json
 import re
 import secrets
+import shlex
 import string
 import sys
 from datetime import datetime, timezone
@@ -263,7 +264,15 @@ def dashboard() -> int:
             return 0
         selected = next((item for item in options if item[0] == choice), None)
         if selected:
-            print(f"\n  Run: python cybertoolkit.py {selected[2]} --help")
+            command = selected[2]
+            try:
+                arguments = input(f"  Arguments for {command} (leave empty for defaults): ").strip()
+                return_code = main([command, *shlex.split(arguments)])
+                print(f"\n  Finished with exit code {return_code}.")
+            except (EOFError, KeyboardInterrupt):
+                print("\n  Returned to dashboard.")
+            except ValueError as error:
+                print(f"  Invalid arguments: {error}")
         else:
             print("  Unknown choice. Select a number from 0 to 9.")
 
