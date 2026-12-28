@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CyberToolkit: local-first defensive security learning utilities."""
+"""CyberToolkit: local-first defensive security learning workbench."""
 from __future__ import annotations
 
 import argparse
@@ -7,22 +7,29 @@ import getpass
 import hashlib
 import ipaddress
 import json
+import os
+import platform
 import re
 import secrets
 import shlex
 import string
 import sys
+from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 CHUNK_SIZE = 1024 * 1024
+MAX_TEXT_SCAN = 2_000_000
 SKIP_DIRS = {".git", ".venv", "__pycache__", "node_modules", ".mypy_cache", ".pytest_cache"}
 SECRET_PATTERNS = [
     ("Generic API token", re.compile(r"(?i)(api[_-]?key|access[_-]?token|client[_-]?secret)\s*[:=]\s*['\"]?[A-Za-z0-9_./+=-]{16,}")),
     ("Private key header", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
     ("AWS access key ID", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("GitHub token", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b")),
+    ("Slack token", re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b")),
+    ("Generic password assignment", re.compile(r"(?i)\b(password|passwd|pwd)\s*[:=]\s*['\"][^'\"]{8,}['\"]")),
 ]
 
 
@@ -73,7 +80,8 @@ def inspect_ip(address: str) -> dict[str, str | bool]:
         raise ValueError(f"Invalid IP address: {address}") from error
     return {"version": f"IPv{ip.version}", "address": str(ip), "private": ip.is_private,
             "global": ip.is_global, "loopback": ip.is_loopback,
-            "multicast": ip.is_multicast, "reserved": ip.is_reserved}
+            "link_local": ip.is_link_local, "multicast": ip.is_multicast,
+            "reserved": ip.is_reserved}
 
 
 def inspect_url(value: str) -> list[str]:
@@ -109,8 +117,8 @@ def inspect_url(value: str) -> list[str]:
 
 
 def file_info(path: Path) -> dict[str, str | int]:
-    if not path.is_file():
-        raise ValueError(f"Not a regular file: {path}")
+    if not path.is_file() or path.is_symlink():
+        raise ValueError(f"Not a regular, non-symlink file: {path}")
     stat = path.stat()
     return {"name": path.name, "extension": path.suffix.lower() or "(none)",
             "size_bytes": stat.st_size, "modified_utc": datetime.fromtimestamp(
@@ -137,8 +145,7 @@ def create_manifest(directory: Path, output: Path) -> dict:
     if not root.is_dir():
         raise ValueError(f"Not a directory: {directory}")
     output_resolved = output.resolve()
-    entries = {}
-    errors = []
+    entries, errors = {}, []
     for path in iter_files(root):
         if path.resolve() == output_resolved:
             continue
@@ -159,16 +166,16 @@ def verify_manifest(directory: Path, manifest_path: Path) -> dict[str, list[str]
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         raise ValueError(f"Cannot read manifest: {error}") from error
-    if manifest.get("format") != "cybertoolkit-manifest" or manifest.get("version") != 1:
+    if not isinstance(manifest, dict) or manifest.get("format") != "cybertoolkit-manifest" or manifest.get("version") != 1:
         raise ValueError("Unsupported or invalid CyberToolkit manifest.")
     expected = manifest.get("files")
     if not isinstance(expected, dict) or any(
-        not isinstance(k, str) or not isinstance(v, str) or not re.fullmatch(r"[0-9a-f]{64}", v)
+        not isinstance(k, str) or not k or Path(k).is_absolute() or ".." in Path(k).parts
+        or not isinstance(v, str) or not re.fullmatch(r"[0-9a-f]{64}", v)
         for k, v in expected.items()
     ):
         raise ValueError("Manifest file list is invalid.")
-    actual = {}
-    errors = []
+    actual, errors = {}, []
     for path in iter_files(root):
         if path.resolve() == manifest_path.resolve():
             continue
@@ -189,7 +196,7 @@ def scan_secrets(directory: Path) -> list[dict[str, str | int]]:
     findings = []
     for path in iter_files(root):
         try:
-            if path.stat().st_size > 2_000_000:
+            if path.stat().st_size > MAX_TEXT_SCAN:
                 continue
             content = path.read_text(encoding="utf-8", errors="ignore")
             for line_number, line in enumerate(content.splitlines(), 1):
@@ -202,11 +209,69 @@ def scan_secrets(directory: Path) -> list[dict[str, str | int]]:
     return findings
 
 
+def find_duplicates(directory: Path) -> list[list[str]]:
+    root = directory.resolve()
+    if not root.is_dir():
+        raise ValueError(f"Not a directory: {directory}")
+    by_size: dict[int, list[Path]] = defaultdict(list)
+    for path in iter_files(root):
+        try:
+            by_size[path.stat().st_size].append(path)
+        except OSError:
+            continue
+    groups = []
+    for candidates in by_size.values():
+        if len(candidates) < 2:
+            continue
+        by_hash: dict[str, list[str]] = defaultdict(list)
+        for path in candidates:
+            try:
+                by_hash[sha256_file(path)].append(path.relative_to(root).as_posix())
+            except OSError:
+                continue
+        groups.extend(sorted(names) for names in by_hash.values() if len(names) > 1)
+    return sorted(groups)
+
+
+def validate_json(path: Path) -> dict[str, object]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        return {"valid": False, "error": error.msg, "line": error.lineno, "column": error.colno}
+    except (OSError, UnicodeDecodeError) as error:
+        raise ValueError(f"Cannot read JSON file: {error}") from error
+    if isinstance(data, dict):
+        kind, count = "object", len(data)
+    elif isinstance(data, list):
+        kind, count = "array", len(data)
+    elif data is None:
+        kind, count = "null", 0
+    else:
+        kind, count = type(data).__name__, 1
+    return {"valid": True, "type": kind, "top_level_items": count}
+
+
+def text_stats(path: Path) -> dict[str, int]:
+    try:
+        content = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise ValueError(f"Cannot read UTF-8 text file: {error}") from error
+    return {"characters": len(content), "words": len(content.split()),
+            "lines": len(content.splitlines()), "bytes": len(content.encode("utf-8"))}
+
+
+def system_info() -> dict[str, str]:
+    return {"operating_system": platform.system(), "release": platform.release(),
+            "architecture": platform.machine(), "python": platform.python_version(),
+            "working_directory": str(Path.cwd())}
+
+
 def banner() -> None:
-    print("\033[96m╭──────────────────────────────────────────────────────────╮")
-    print("│  CYBERTOOLKIT  \033[97m◆\033[96m  LOCAL SECURITY WORKBENCH                  │")
-    print("│  \033[90mDefensive utilities • Offline-first • Python " + VERSION + "\033[96m             │")
-    print("╰──────────────────────────────────────────────────────────╯\033[0m")
+    cyan, white, muted, reset = "\033[96m", "\033[97m", "\033[90m", "\033[0m"
+    print(f"{cyan}╭────────────────────────────────────────────────────────────────────╮")
+    print(f"│ {white}CYBERTOOLKIT{cyan}   /   DEFENSIVE SECURITY WORKBENCH                      │")
+    print(f"│ {muted}Local-first  •  Privacy-minded  •  Python {VERSION}{cyan}                         │")
+    print(f"╰────────────────────────────────────────────────────────────────────╯{reset}")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -233,6 +298,13 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("manifest", type=Path)
     scan = commands.add_parser("secret-scan", help="look for common secret patterns in local text files")
     scan.add_argument("directory", type=Path)
+    duplicates = commands.add_parser("duplicates", help="find identical files by size and SHA-256")
+    duplicates.add_argument("directory", type=Path)
+    json_cmd = commands.add_parser("json-check", help="validate a JSON file and show its top-level type")
+    json_cmd.add_argument("file", type=Path)
+    stats = commands.add_parser("text-stats", help="count words, lines, characters and UTF-8 bytes")
+    stats.add_argument("file", type=Path)
+    commands.add_parser("system-info", help="show basic local runtime information")
     return parser
 
 
@@ -246,35 +318,51 @@ def dashboard() -> int:
         ("5", "Verify directory integrity", "verify-manifest"),
         ("6", "IP address inspector", "ip-info"),
         ("7", "URL hygiene check", "url-check"),
-        ("8", "File information", "file-info"),
-        ("9", "Local secret pattern scan", "secret-scan"),
+        ("8", "File metadata", "file-info"),
+        ("9", "Local secret-pattern scan", "secret-scan"),
+        ("10", "Duplicate file finder", "duplicates"),
+        ("11", "JSON validator", "json-check"),
+        ("12", "Text statistics", "text-stats"),
+        ("13", "System information", "system-info"),
         ("0", "Quit", "quit"),
     ]
-    for key, label, _ in options:
-        print(f"  \033[96m[{key}]\033[0m  {label}")
-    print("\n  Choose a tool, then use its command with --help for arguments.")
     while True:
+        print("\n  TOOLS")
+        for key, label, _ in options:
+            print(f"  { '\033[96m' }[{key:>2}]{ '\033[0m' }  {label}")
         try:
-            choice = input("\n  \033[96mcybertoolkit › \033[0m").strip()
+            choice = input("\n  cybertoolkit › ").strip().lower()
         except (EOFError, KeyboardInterrupt):
-            print("\n  Bye.")
+            print("\n  Session closed.")
             return 0
-        if choice in ("0", "q", "quit"):
-            print("  Bye.")
+        if choice in ("0", "q", "quit", "exit"):
+            print("  Session closed.")
             return 0
         selected = next((item for item in options if item[0] == choice), None)
-        if selected:
-            command = selected[2]
-            try:
-                arguments = input(f"  Arguments for {command} (leave empty for defaults): ").strip()
-                return_code = main([command, *shlex.split(arguments)])
-                print(f"\n  Finished with exit code {return_code}.")
-            except (EOFError, KeyboardInterrupt):
-                print("\n  Returned to dashboard.")
-            except ValueError as error:
-                print(f"  Invalid arguments: {error}")
-        else:
-            print("  Unknown choice. Select a number from 0 to 9.")
+        if not selected:
+            print("  Unknown choice. Try again.")
+            continue
+        command = selected[2]
+        try:
+            arguments = input(f"  Arguments for {command} (or 'back'): ").strip()
+            if arguments.lower() in ("back", "b"):
+                continue
+            if command == "password-check" and not arguments:
+                result = main([command])
+            elif command == "password-generate" and not arguments:
+                result = main([command])
+            elif command == "system-info" and not arguments:
+                result = main([command])
+            elif not arguments:
+                print(f"  Usage: cybertoolkit {command} --help")
+                continue
+            else:
+                result = main([command, *shlex.split(arguments)])
+            print(f"\n  Completed (exit {result}).")
+        except (EOFError, KeyboardInterrupt):
+            print("\n  Returned to menu.")
+        except ValueError as error:
+            print(f"  Invalid input: {error}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -357,6 +445,43 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{item['file']}:{item['line']}  {item['type']}")
         print(f"\n{len(findings)} possible finding(s). Review manually; false positives are possible.")
         return 1 if findings else 0
+    if args.command == "duplicates":
+        try:
+            groups = find_duplicates(args.directory)
+        except ValueError as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 2
+        if not groups:
+            print("No identical files found.")
+        for number, group in enumerate(groups, 1):
+            print(f"\nGroup {number}")
+            for name in group:
+                print(f"  • {name}")
+        print(f"\n{len(groups)} duplicate group(s). No files were changed or deleted.")
+        return 0
+    if args.command == "json-check":
+        try:
+            result = validate_json(args.file)
+        except ValueError as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 2
+        if result["valid"]:
+            print(f"Valid JSON • type: {result['type']} • top-level items: {result['top_level_items']}")
+            return 0
+        print(f"Invalid JSON at line {result['line']}, column {result['column']}: {result['error']}")
+        return 1
+    if args.command == "text-stats":
+        try:
+            for key, value in text_stats(args.file).items():
+                print(f"{key.replace('_', ' ').title():16} {value}")
+        except ValueError as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 2
+        return 0
+    if args.command == "system-info":
+        for key, value in system_info().items():
+            print(f"{key.replace('_', ' ').title():20} {value}")
+        return 0
     return 2
 
 
