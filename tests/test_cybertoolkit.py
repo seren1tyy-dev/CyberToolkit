@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 
 from cybertoolkit import (
-    audit_directory, create_manifest, file_info, find_duplicates, generate_password, inspect_ip, inspect_url,
-    password_feedback, scan_secrets, sha256_file, text_stats, validate_json, verify_manifest,
+    audit_directory, create_manifest, create_trace_snapshot, file_info, find_duplicates, generate_password, inspect_ip, inspect_url,
+    password_feedback, review_trace, scan_secrets, sha256_file, text_stats, validate_json, verify_manifest,
 )
 
 
@@ -166,6 +166,65 @@ class ExtraUtilityTests(unittest.TestCase):
             }), encoding="utf-8")
             with self.assertRaises(ValueError):
                 verify_manifest(root, manifest)
+
+
+
+class CyberTraceTests(unittest.TestCase):
+    def test_trace_detects_added_modified_and_removed_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root = base / "workspace"
+            root.mkdir()
+            (root / "keep.txt").write_text("before", encoding="utf-8")
+            (root / "gone.txt").write_text("remove me", encoding="utf-8")
+            snapshot_path = base / "trace.json"
+            snapshot = create_trace_snapshot(root, snapshot_path)
+            snapshot_path.write_text(json.dumps(snapshot), encoding="utf-8")
+            (root / "keep.txt").write_text("after", encoding="utf-8")
+            (root / "gone.txt").unlink()
+            (root / "new.py").write_text("print('hello')", encoding="utf-8")
+            report = review_trace(root, snapshot_path)
+            self.assertEqual(report["summary"]["added"], 1)
+            self.assertEqual(report["summary"]["modified"], 1)
+            self.assertEqual(report["summary"]["removed"], 1)
+            self.assertGreater(report["risk_score"], 0)
+            self.assertEqual(report["risk_level"], "medium")
+
+    def test_trace_rejects_snapshot_for_another_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            first, second = base / "first", base / "second"
+            first.mkdir()
+            second.mkdir()
+            snapshot = base / "trace.json"
+            snapshot.write_text(json.dumps(create_trace_snapshot(first, snapshot)), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                review_trace(second, snapshot)
+
+    def test_trace_flags_sensitive_script_path_with_explanation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root = base / "workspace"
+            root.mkdir()
+            snapshot_path = base / "trace.json"
+            snapshot_path.write_text(json.dumps(create_trace_snapshot(root, snapshot_path)), encoding="utf-8")
+            (root / ".env").write_text("APP_MODE=dev", encoding="utf-8")
+            report = review_trace(root, snapshot_path)
+            self.assertGreaterEqual(report["risk_score"], 25)
+            event = report["events"][0]
+            self.assertIn("sensitive", " ".join(event["reasons"]).lower())
+
+    def test_trace_clean_folder_has_zero_score(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root = base / "workspace"
+            root.mkdir()
+            (root / "readme.txt").write_text("hello", encoding="utf-8")
+            snapshot_path = base / "trace.json"
+            snapshot_path.write_text(json.dumps(create_trace_snapshot(root, snapshot_path)), encoding="utf-8")
+            report = review_trace(root, snapshot_path)
+            self.assertEqual(report["risk_score"], 0)
+            self.assertEqual(report["risk_level"], "none")
 
 
 class SecretScanTests(unittest.TestCase):
