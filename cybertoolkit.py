@@ -303,11 +303,124 @@ def banner() -> None:
     print(f"╰────────────────────────────────────────────────────────────────────╯{reset}")
 
 
+def gui() -> int:
+    """Launch an optional dark-themed desktop interface using Tkinter."""
+    try:
+        import io
+        import tkinter as tk
+        from contextlib import redirect_stderr, redirect_stdout
+        from tkinter import messagebox, ttk
+    except ImportError:
+        print("Tkinter is unavailable. Use the terminal dashboard instead.", file=sys.stderr)
+        return 2
+
+    root = tk.Tk()
+    root.title(f"CyberToolkit • {VERSION}")
+    root.geometry("980x680")
+    root.minsize(760, 540)
+    bg, panel, accent = "#0b1020", "#141c2f", "#38bdf8"
+    root.configure(bg=bg)
+    style = ttk.Style(root)
+    style.theme_use("clam")
+    style.configure("TFrame", background=bg)
+    style.configure("Panel.TFrame", background=panel)
+    style.configure("TLabel", background=bg, foreground="#e5edf8", font=("Segoe UI", 10))
+    style.configure("Title.TLabel", font=("Segoe UI", 23, "bold"), foreground="#f8fafc")
+    style.configure("Muted.TLabel", foreground="#94a3b8", font=("Segoe UI", 9))
+    style.configure("TButton", font=("Segoe UI", 10), padding=(12, 8))
+    style.configure("Accent.TButton", background=accent, foreground="#07111f", font=("Segoe UI", 10, "bold"))
+    style.map("Accent.TButton", background=[("active", "#7dd3fc")])
+    style.configure("TEntry", fieldbackground="#0f172a", foreground="#f8fafc", insertcolor="#f8fafc")
+    style.configure("TCombobox", fieldbackground="#0f172a", foreground="#f8fafc")
+
+    outer = ttk.Frame(root, padding=24)
+    outer.pack(fill="both", expand=True)
+    header = ttk.Frame(outer)
+    header.pack(fill="x", pady=(0, 20))
+    ttk.Label(header, text="CYBERTOOLKIT", style="Title.TLabel").pack(anchor="w")
+    ttk.Label(header, text="DEFENSIVE SECURITY WORKBENCH   /   LOCAL-FIRST", style="Muted.TLabel").pack(anchor="w", pady=(3, 0))
+
+    body = ttk.Frame(outer)
+    body.pack(fill="both", expand=True)
+    sidebar = ttk.Frame(body, style="Panel.TFrame", padding=16)
+    sidebar.pack(side="left", fill="y", padx=(0, 16))
+    ttk.Label(sidebar, text="TOOLS", background=panel, foreground=accent,
+              font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(0, 10))
+    tools = [
+        ("Password check", "password-check"), ("Password generator", "password-generate"),
+        ("File SHA-256", "hash-file"), ("File information", "file-info"),
+        ("Directory manifest", "hash-dir"), ("Verify manifest", "verify-manifest"),
+        ("IP inspector", "ip-info"), ("URL hygiene", "url-check"),
+        ("Secret pattern scan", "secret-scan"), ("Duplicate finder", "duplicates"),
+        ("JSON validator", "json-check"), ("Text statistics", "text-stats"),
+        ("System information", "system-info"), ("Folder audit report", "folder-audit"),
+    ]
+    command_var = tk.StringVar(value="system-info")
+    for label, command in tools:
+        button = ttk.Button(sidebar, text=label, command=lambda value=command: command_var.set(value))
+        button.pack(fill="x", pady=3)
+
+    content = ttk.Frame(body, style="Panel.TFrame", padding=20)
+    content.pack(side="left", fill="both", expand=True)
+    ttk.Label(content, text="WORKSPACE", background=panel, foreground=accent,
+              font=("Segoe UI", 10, "bold")).pack(anchor="w")
+    ttk.Label(content, text="Selected tool", background=panel).pack(anchor="w", pady=(18, 5))
+    command_box = ttk.Combobox(content, textvariable=command_var,
+                               values=[item[1] for item in tools], state="readonly")
+    command_box.pack(fill="x")
+    ttk.Label(content, text="Arguments", background=panel).pack(anchor="w", pady=(14, 5))
+    args_var = tk.StringVar()
+    args_entry = ttk.Entry(content, textvariable=args_var)
+    args_entry.pack(fill="x")
+    ttk.Label(content, text="Example: ./my-folder  or  ./file.txt --output report.json",
+              style="Muted.TLabel", background=panel).pack(anchor="w", pady=(5, 14))
+    output = tk.Text(content, height=18, bg="#070c18", fg="#dbeafe",
+                     insertbackground="#ffffff", relief="flat", wrap="word",
+                     font=("Cascadia Mono", 9), padx=14, pady=14)
+    output.pack(fill="both", expand=True)
+
+    def run_selected() -> None:
+        command = command_var.get()
+        raw_args = args_var.get().strip()
+        output.delete("1.0", "end")
+        if command == "password-check":
+            secret = args_var.get()
+            rating, tips = password_feedback(secret)
+            output.insert("end", f"Rating: {rating}\n")
+            output.insert("end", "\n".join("• " + tip for tip in tips) or "No basic warning detected.")
+            output.insert("end", "\n\nInput is kept in this window only; this is educational feedback.")
+            args_var.set("")
+            return
+        try:
+            buffer_out, buffer_err = io.StringIO(), io.StringIO()
+            argv = [command, *shlex.split(raw_args)]
+            with redirect_stdout(buffer_out), redirect_stderr(buffer_err):
+                result = main(argv)
+            output.insert("end", buffer_out.getvalue())
+            if buffer_err.getvalue():
+                output.insert("end", "\n" + buffer_err.getvalue())
+            output.insert("end", f"\n[exit code: {result}]")
+        except (ValueError, SystemExit) as error:
+            output.insert("end", f"Input error: {error}")
+        except Exception as error:
+            output.insert("end", f"Tool error: {type(error).__name__}: {error}")
+
+    actions = ttk.Frame(content, style="Panel.TFrame")
+    actions.pack(fill="x", pady=(14, 0))
+    ttk.Button(actions, text="Run tool", style="Accent.TButton", command=run_selected).pack(side="left")
+    ttk.Button(actions, text="Clear output", command=lambda: output.delete("1.0", "end")).pack(side="left", padx=8)
+    ttk.Label(outer, text="Offline-first • No telemetry • Use only on files and systems you are allowed to inspect",
+              style="Muted.TLabel").pack(anchor="w", pady=(14, 0))
+    root.mainloop()
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="cybertoolkit", description="A local-first defensive security workbench.")
     parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("dashboard", help="open the interactive terminal dashboard")
+    commands.add_parser("gui", help="open the optional desktop interface (Tkinter)")
     commands.add_parser("password-check", help="evaluate a password locally (hidden input)")
     gen = commands.add_parser("password-generate", help="generate a secure random password")
     gen.add_argument("--length", type=int, default=20)
@@ -403,6 +516,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "dashboard":
         return dashboard()
+    if args.command == "gui":
+        return gui()
     if args.command == "password-check":
         rating, tips = password_feedback(getpass.getpass("Password (input hidden): "))
         print(f"\nRating: {rating}")
