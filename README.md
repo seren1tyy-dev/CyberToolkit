@@ -2,36 +2,34 @@
 
 <p align="center">
   <strong>CYBERTOOLKIT</strong><br>
-  <em>A local-first defensive security workbench for curious beginners.</em>
+  <em>A local-first defensive security and developer utility workbench.</em>
 </p>
 
 <p align="center">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
-  <img alt="Dependencies" src="https://img.shields.io/badge/runtime%20dependencies-none-2ea44f">
-  <img alt="Security approach" src="https://img.shields.io/badge/design-offline--first-6f42c1">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.2.0-555">
+  <img alt="Runtime dependencies" src="https://img.shields.io/badge/runtime%20dependencies-none-2ea44f">
+  <img alt="Privacy" src="https://img.shields.io/badge/privacy-local--only-6f42c1">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.3.0-555">
+  <a href="https://github.com/seren1tyy-dev/CyberToolkit/actions"><img alt="Tests" src="https://github.com/seren1tyy-dev/CyberToolkit/actions/workflows/tests.yml/badge.svg"></a>
 </p>
 
-CyberToolkit is a small Python workbench for learning practical defensive-security concepts. It combines password utilities, file integrity checks, basic network-address parsing, and local text-file hygiene checks. It is designed to be understandable, testable, and safe to run on your own machine.
+CyberToolkit is a beginner-friendly command-line workbench for learning defensive security and useful file-inspection workflows. It is intentionally **local-first**: its tools do not contact remote hosts, upload files, or send telemetry.
 
-## ✦ Feature overview
+## At a glance
 
-| Tool | What it does |
-|---|---|
-| `dashboard` | Opens a guided terminal menu. |
-| `password-check` | Gives basic password-length and character-group feedback; input stays hidden. |
-| `password-generate` | Generates a random password using Python's secure `secrets` module. |
-| `hash-file` | Calculates a file's SHA-256 digest. |
-| `file-info` | Displays size, extension, modification time, and SHA-256. |
-| `hash-dir` | Creates a JSON SHA-256 manifest for a directory. |
-| `verify-manifest` | Detects added, missing, and modified files against a manifest. |
-| `ip-info` | Describes an IPv4/IPv6 address using the local standard library. |
-| `url-check` | Flags a few URL hygiene issues without opening the URL. |
-| `secret-scan` | Looks for common secret-like patterns in local text files. |
+| Area | Commands | Purpose |
+|---|---|---|
+| Passwords | `password-check`, `password-generate` | Local feedback and secure random generation |
+| File integrity | `hash-file`, `hash-dir`, `verify-manifest` | SHA-256 fingerprints and change detection |
+| File inspection | `file-info`, `duplicates` | Metadata and identical-file discovery |
+| Network concepts | `ip-info`, `url-check` | Offline IP and URL parsing |
+| Project hygiene | `secret-scan` | Find common secret-like patterns in local text |
+| Developer utilities | `json-check`, `text-stats` | Validate JSON and inspect text files |
+| Environment | `system-info`, `dashboard` | Runtime summary and interactive menu |
 
-## ✦ Quick start
+## Quick start
 
-**Requirements:** Python 3.10+, no third-party runtime dependencies.
+Requirements: Python 3.10 or newer. No third-party runtime dependencies.
 
 ```bash
 git clone https://github.com/seren1tyy-dev/CyberToolkit.git
@@ -40,50 +38,37 @@ python cybertoolkit.py --help
 python cybertoolkit.py dashboard
 ```
 
-You can also install the command with pip:
+Optional installation:
 
 ```bash
 python -m pip install .
 cybertoolkit --help
 ```
 
-## ✦ Examples
+## Tools and examples
 
-### Password tools
+### Password utilities
 
 ```bash
 python cybertoolkit.py password-check
 python cybertoolkit.py password-generate --length 24
 ```
 
-The strength check is educational only: it does not query breach databases or estimate real-world cracking time. Use a password manager and unique passwords.
+The password check is educational feedback, not a crack-time estimator or breach-database lookup. The generator uses Python's `secrets` module. Store generated passwords in a reputable password manager.
 
-### File integrity
-
-Create a baseline manifest:
+### Integrity and file inspection
 
 ```bash
+python cybertoolkit.py hash-file ./archive.zip
+python cybertoolkit.py file-info ./archive.zip
 python cybertoolkit.py hash-dir ./important-folder --output baseline.json
-```
-
-Verify it later:
-
-```bash
 python cybertoolkit.py verify-manifest ./important-folder baseline.json
+python cybertoolkit.py duplicates ./downloads
 ```
 
-The report separates added, missing, and modified files. The manifest is a baseline, not a signature: store it somewhere an attacker cannot silently replace alongside the monitored directory. Symlinks and common generated directories are skipped.
+Directory manifests record SHA-256 digests and can later identify added, removed, or changed files. Duplicate detection groups byte-identical files; it never deletes or changes anything. Symlinks and common generated folders are skipped. Keep integrity manifests somewhere separate from the directory being monitored: a manifest is not a digital signature.
 
-### File information
-
-```bash
-python cybertoolkit.py file-info ./download.zip
-python cybertoolkit.py hash-file ./download.zip
-```
-
-A matching hash is useful only when compared with a trusted reference. Hashing does not prove that a file is harmless.
-
-### IP and URL inspection
+### Offline IP and URL inspection
 
 ```bash
 python cybertoolkit.py ip-info 192.168.1.10
@@ -91,31 +76,37 @@ python cybertoolkit.py url-check https://example.com
 python cybertoolkit.py url-check http://localhost:8080
 ```
 
-These checks are offline parsing helpers. They do not perform DNS lookups, contact hosts, locate people, follow redirects, or decide whether a website is malicious.
+These commands parse input locally. They do not perform DNS lookups, open URLs, contact IP addresses, follow redirects, locate people, or determine whether a destination is malicious.
 
-### Local secret-pattern scan
+### Local project hygiene
 
 ```bash
 python cybertoolkit.py secret-scan ./my-project
+python cybertoolkit.py json-check ./config.json
+python cybertoolkit.py text-stats ./notes.txt
+python cybertoolkit.py system-info
 ```
 
-The scanner reports file, line, and pattern type—not the matched value. It is a lightweight heuristic, may miss secrets, and can produce false positives. Review findings locally and rotate any credential that may have been exposed.
+The secret scanner reports only file, line, and pattern category—not the matched value. It is heuristic, can miss credentials, and can produce false positives. If a real credential may have been exposed, rotate it. Avoid scanning folders you are not authorized to inspect.
 
-## ✦ Tests
+## Interactive dashboard
+
+Run `python cybertoolkit.py dashboard` for the numbered terminal menu. Select a tool, enter its arguments, and type `back` to return to the menu. Use `--help` on any command for its arguments.
+
+## Tests
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions runs the unit tests across Python 3.10–3.13 on pushes and pull requests.
+GitHub Actions runs the unit test suite on Python 3.10, 3.11, 3.12, and 3.13 for pushes and pull requests.
 
-## ✦ Project layout
+## Project structure
 
 ```text
 CyberToolkit/
 ├── .github/workflows/tests.yml
-├── tests/
-│   └── test_cybertoolkit.py
+├── tests/test_cybertoolkit.py
 ├── cybertoolkit.py
 ├── README.md
 ├── CONTRIBUTING.md
@@ -124,32 +115,32 @@ CyberToolkit/
 └── .gitignore
 ```
 
-## ✦ Design principles
+## Principles and limitations
 
-- **Local-first:** no telemetry and no network calls in the tools.
-- **Small dependencies footprint:** Python standard library only at runtime.
-- **Transparent limitations:** heuristic results are never presented as security guarantees.
-- **Defensive scope:** intended for systems and files you own or are authorized to assess.
+- **Local-only by design:** no telemetry and no network requests from the tools.
+- **Small footprint:** Python standard library only at runtime.
+- **Defensive scope:** inspect files and input you own or are authorized to assess.
+- **Honest output:** heuristics are clues, not security verdicts.
+- **No destructive actions:** duplicate detection and scans do not modify target files.
 
-## ✦ Roadmap
+CyberToolkit is a learning project, not a replacement for professional security products, endpoint protection, or a full audit.
+
+## Roadmap
 
 - [x] Password generation and basic feedback
-- [x] SHA-256 file hashing
-- [x] IP and URL parsing helpers
-- [x] Directory integrity manifests
-- [x] Local secret-pattern scanning
-- [x] Unit tests and CI workflow
-- [ ] Optional richer terminal styling
-- [ ] Exportable human-readable audit reports
-- [ ] More robust configuration and dependency checks
+- [x] SHA-256 file and directory integrity tools
+- [x] IP and URL offline inspection
+- [x] Local secret-pattern scan
+- [x] Duplicate-file discovery
+- [x] JSON validation and text statistics
+- [x] Interactive terminal dashboard
+- [x] Unit tests and multi-version CI
+- [ ] Optional exportable audit reports
+- [ ] Configuration profiles and richer terminal output
 
-## Contributing
+## Contributing and security
 
-Suggestions and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before contributing.
-
-## Security
-
-For responsible vulnerability reporting, see [SECURITY.md](SECURITY.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before proposing changes. For responsible vulnerability reporting, see [SECURITY.md](SECURITY.md).
 
 ## License
 
