@@ -1,7 +1,7 @@
 [project]
 name = "cybertoolkit"
-version = "0.2.0"
-description = "Beginner-friendly, local-first cybersecurity learning utilities"
+version = "0.3.0"
+description = "Local-first defensive security and developer utility workbench"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
