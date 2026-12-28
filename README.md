@@ -119,7 +119,9 @@ cybertoolkit hex-decode "68656c6c6f20776f726c64"
 cybertoolkit inventory ./my-project --output inventory.json
 cybertoolkit subnet-info 192.168.1.0/24
 cybertoolkit text-diff ./before.txt ./after.txt
-cybertoolkit csv-audit ./dataset.csv\ncybertoolkit json-diff ./config-before.json ./config-after.json\ncybertoolkit report-html ./audit.json --output ./audit.html
+cybertoolkit csv-audit ./dataset.csv
+cybertoolkit json-diff ./config-before.json ./config-after.json
+cybertoolkit report-html ./audit.json --output ./audit.html
 ```
 
 The permission auditor checks POSIX file mode bits for world-writable files and group/world-readable sensitive-looking files; it is read-only and reports that detailed checks are unavailable on non-POSIX platforms. `file-compare` compares two regular files using size and SHA-256 without changing either file.
