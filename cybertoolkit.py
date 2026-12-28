@@ -907,8 +907,6 @@ def audit_config_file(path: Path) -> dict[str, object]:
             settings = [(f"{section}.{key}", value)
                         for section in parser.sections()
                         for key, value in parser.items(section)]
-            settings.extend((f"default.{key}", value)
-                            for key, value in parser.defaults().items())
             config_type = "INI"
         else:
             raise ValueError("Supported formats: .json, .ini, .cfg, and .conf.")
@@ -922,8 +920,8 @@ def audit_config_file(path: Path) -> dict[str, object]:
     for key, value in settings:
         normalized = key.lower().replace("-", "_")
         text_value = str(value).strip().lower() if value is not None else ""
-        if normalized.endswith("debug") and value is True or (
-            normalized.endswith("debug") and text_value in {"true", "yes", "1", "on"}
+        if normalized.endswith("debug") and (
+            value is True or text_value in {"true", "yes", "1", "on"}
         ):
             findings.append({"severity": "medium", "setting": key,
                              "issue": "Debug mode appears enabled."})
