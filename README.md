@@ -9,7 +9,7 @@
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="Runtime dependencies" src="https://img.shields.io/badge/runtime%20dependencies-none-2ea44f">
   <img alt="Privacy" src="https://img.shields.io/badge/privacy-local--only-6f42c1">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.3.0-555">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.4.0-555">
   <a href="https://github.com/seren1tyy-dev/CyberToolkit/actions"><img alt="Tests" src="https://github.com/seren1tyy-dev/CyberToolkit/actions/workflows/tests.yml/badge.svg"></a>
 </p>
 
@@ -25,7 +25,7 @@ CyberToolkit is a beginner-friendly command-line workbench for learning defensiv
 | Network concepts | `ip-info`, `url-check` | Offline IP and URL parsing |
 | Project hygiene | `secret-scan` | Find common secret-like patterns in local text |
 | Developer utilities | `json-check`, `text-stats` | Validate JSON and inspect text files |
-| Auditing | `folder-audit` | Export a read-only JSON hygiene report |
+| Auditing | `folder-audit`, `trace-init`, `trace-review` | Hygiene report and explainable change timeline |\n| File safety | `file-signature`, `archive-audit` | Signature mismatch and ZIP metadata inspection |
 | Environment | `system-info`, `dashboard`, `gui` | Runtime summary, terminal menu and desktop interface |
 
 ## Quick start
@@ -90,7 +90,7 @@ python cybertoolkit.py system-info
 python cybertoolkit.py folder-audit ./my-project --output audit.json
 ```
 
-The secret scanner reports only file, line, and pattern category—not the matched value. It is heuristic, can miss credentials, and can produce false positives. If a real credential may have been exposed, rotate it. Avoid scanning folders you are not authorized to inspect.
+The secret scanner reports only file, line, and pattern category—not the matched value. It is heuristic, can miss credentials, and can produce false positives. If a real credential may have been exposed, rotate it. Avoid scanning folders you are not authorized to inspect. The signature inspector checks a small list of magic bytes and never declares unknown files safe. The ZIP auditor reads archive metadata only; it never extracts content.
 
 ## Interfaces
 
@@ -139,7 +139,7 @@ CyberToolkit is a learning project, not a replacement for professional security 
 - [x] Local secret-pattern scan
 - [x] Duplicate-file discovery
 - [x] JSON validation and text statistics
-- [x] Read-only folder hygiene report export
+- [x] Read-only folder hygiene report export\n- [x] CyberTrace explainable change review\n- [x] File signature inspector and ZIP metadata auditor
 - [x] Interactive terminal dashboard
 - [x] Optional desktop GUI (Tkinter)
 - [x] Unit tests and multi-version CI
