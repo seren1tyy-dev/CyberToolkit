@@ -16,6 +16,16 @@ class PasswordFeedbackTests(unittest.TestCase):
         self.assertEqual(rating, "Weak")
         self.assertTrue(tips)
 
+    def test_long_password_with_all_character_groups_is_good(self):
+        rating, tips = password_feedback("Correct-Horse-42!")
+        self.assertEqual(rating, "Good")
+        self.assertEqual(tips, [])
+
+    def test_long_password_missing_character_groups_gets_tips(self):
+        rating, tips = password_feedback("longpasswordonly")
+        self.assertNotEqual(rating, "Good")
+        self.assertTrue(tips)
+
 
 class PasswordGeneratorTests(unittest.TestCase):
     def test_requested_length(self):
@@ -32,6 +42,10 @@ class PasswordGeneratorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             generate_password(8)
 
+    def test_rejects_zero_length(self):
+        with self.assertRaises(ValueError):
+            generate_password(0)
+
 
 class FileHashTests(unittest.TestCase):
     def test_known_sha256(self):
@@ -41,6 +55,15 @@ class FileHashTests(unittest.TestCase):
             self.assertEqual(
                 sha256_file(path),
                 "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+            )
+
+    def test_empty_file_hash(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "empty.bin"
+            path.write_bytes(b"")
+            self.assertEqual(
+                sha256_file(path),
+                "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
             )
 
 
