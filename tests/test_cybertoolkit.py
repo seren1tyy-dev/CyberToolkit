@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path
 
 from cybertoolkit import (
-    audit_archive, audit_directory, audit_permissions, compare_files, create_manifest, create_trace_snapshot, file_info, find_duplicates, generate_password, inspect_file_signature, inspect_ip, inspect_url,
+    audit_auth_log, audit_archive, audit_directory, audit_permissions, compare_files, create_manifest, create_trace_snapshot, file_entropy, file_info, find_duplicates, generate_password, encode_base64, decode_base64, convert_timestamp, test_regex, redact_text_file, inspect_file_signature, inspect_ip, inspect_url,
     password_feedback, review_trace, scan_secrets, sha256_file, text_stats, validate_json, verify_manifest,
 )
 
@@ -94,6 +94,57 @@ class NewUtilityTests(unittest.TestCase):
                 report = audit_permissions(Path(tmp))
                 self.assertTrue(any(item["severity"] == "high"
                                     for item in report["findings"]))
+
+
+class AddedUtilityTests(unittest.TestCase):
+    def test_base64_round_trip(self):
+        value = "CyberToolkit sécurité"
+        self.assertEqual(decode_base64(encode_base64(value)), value)
+
+    def test_base64_rejects_invalid_input(self):
+        with self.assertRaises(ValueError):
+            decode_base64("%%%")
+
+    def test_regex_tester_returns_match_positions(self):
+        result = test_regex(r"\d+", "abc123def")
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["matches"][0]["start"], 3)
+
+    def test_regex_tester_rejects_invalid_pattern(self):
+        with self.assertRaises(ValueError):
+            test_regex("(", "sample")
+
+    def test_timestamp_conversion(self):
+        self.assertEqual(convert_timestamp(0)["utc"], "1970-01-01T00:00:00+00:00")
+
+    def test_entropy_is_bounded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "repeat.bin"
+            path.write_bytes(b"A" * 100)
+            result = file_entropy(path)
+            self.assertEqual(result["entropy_bits_per_byte"], 0.0)
+
+    def test_auth_log_counts_common_events(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "auth.log"
+            path.write_text(
+                "Failed password for user from 192.0.2.1\n"
+                "Accepted publickey for user from 192.0.2.2\n",
+                encoding="utf-8",
+            )
+            result = audit_auth_log(path)
+            self.assertEqual(result["failed_authentication_events"], 1)
+            self.assertEqual(result["successful_authentication_events"], 1)
+
+    def test_redaction_preview_does_not_change_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.txt"
+            original = 'API_KEY = "abcdefghijklmnop1234"'
+            path.write_text(original, encoding="utf-8")
+            result = redact_text_file(path)
+            self.assertEqual(result["redactions"], 1)
+            self.assertIn("[REDACTED]", result["preview"])
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
 
 
 class NetworkParsingTests(unittest.TestCase):
