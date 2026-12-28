@@ -12,3 +12,11 @@
 ## 0.3.0
 
 - Added local IP and URL inspection, directory integrity manifests, duplicate discovery, JSON validation, text statistics, folder reports, and a Tkinter desktop interface.
+
+
+### Archive audit hardening
+
+- Detect symbolic-link entries and duplicate member names in ZIP archives.
+- Reject non-positive inspection limits.
+- Treat UNC-style absolute paths as unsafe archive paths.
+- Add regression tests for these cases.
