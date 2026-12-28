@@ -1,11 +1,13 @@
 import json
+import os
+import stat
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 
 from cybertoolkit import (
-    audit_archive, audit_directory, create_manifest, create_trace_snapshot, file_info, find_duplicates, generate_password, inspect_file_signature, inspect_ip, inspect_url,
+    audit_archive, audit_directory, audit_permissions, compare_files, create_manifest, create_trace_snapshot, file_info, find_duplicates, generate_password, inspect_file_signature, inspect_ip, inspect_url,
     password_feedback, review_trace, scan_secrets, sha256_file, text_stats, validate_json, verify_manifest,
 )
 
@@ -53,6 +55,45 @@ class HashAndFileTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(ValueError):
                 file_info(Path(tmp))
+
+
+class NewUtilityTests(unittest.TestCase):
+    def test_file_compare_identical_and_different(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first, second = Path(tmp) / "a.txt", Path(tmp) / "b.txt"
+            first.write_text("same", encoding="utf-8")
+            second.write_text("same", encoding="utf-8")
+            self.assertTrue(compare_files(first, second)["identical"])
+            second.write_text("different", encoding="utf-8")
+            self.assertFalse(compare_files(first, second)["identical"])
+
+    def test_file_compare_rejects_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "file.txt"
+            path.write_text("x", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                compare_files(path, Path(tmp))
+
+    def test_permission_audit_reports_world_writable_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "shared.txt"
+            path.write_text("test", encoding="utf-8")
+            if os.name == "posix":
+                path.chmod(stat.S_IRUSR | stat.S_IWUSR | stat.S_IWOTH)
+                report = audit_permissions(Path(tmp))
+                self.assertTrue(report["supported"])
+                self.assertTrue(any("World-writable" in item["issue"]
+                                    for item in report["findings"]))
+
+    def test_permission_audit_reports_exposed_sensitive_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / ".env"
+            path.write_text("APP_MODE=test", encoding="utf-8")
+            if os.name == "posix":
+                path.chmod(0o644)
+                report = audit_permissions(Path(tmp))
+                self.assertTrue(any(item["severity"] == "high"
+                                    for item in report["findings"]))
 
 
 class NetworkParsingTests(unittest.TestCase):
