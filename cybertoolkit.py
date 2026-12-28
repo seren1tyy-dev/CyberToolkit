@@ -440,7 +440,7 @@ FILE_SIGNATURES = [
     (b"GIF87a", "GIF image"),
     (b"GIF89a", "GIF image"),
     (b"SQLite format 3\x00", "SQLite database"),
-    (b"\\x00asm", "WebAssembly module"),
+    (b"\x00asm", "WebAssembly module"),
 ]
 
 
