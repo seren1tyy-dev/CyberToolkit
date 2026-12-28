@@ -220,6 +220,38 @@ class FileArtifactTests(unittest.TestCase):
             self.assertTrue(result["safe_to_extract"])
             self.assertEqual(result["entries"], 1)
 
+    def test_archive_audit_flags_duplicate_member_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive_path = Path(tmp) / "duplicate.zip"
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr("config.txt", "first")
+                archive.writestr("config.txt", "second")
+            result = audit_archive(archive_path)
+            self.assertTrue(any(item["issue"] == "Duplicate archive member name"
+                                for item in result["findings"]))
+
+    def test_archive_audit_flags_symbolic_link_entries(self):
+        import stat
+        with tempfile.TemporaryDirectory() as tmp:
+            archive_path = Path(tmp) / "symlink.zip"
+            info = zipfile.ZipInfo("shortcut")
+            info.create_system = 3
+            info.external_attr = (stat.S_IFLNK | 0o777) << 16
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr(info, "../outside.txt")
+            result = audit_archive(archive_path)
+            self.assertFalse(result["safe_to_extract"])
+            self.assertTrue(any(item["issue"] == "Symbolic link entry"
+                                for item in result["findings"]))
+
+    def test_archive_audit_rejects_non_positive_limits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive_path = Path(tmp) / "simple.zip"
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr("readme.txt", "hello")
+            with self.assertRaises(ValueError):
+                audit_archive(archive_path, max_entries=0)
+
 
 class CyberTraceTests(unittest.TestCase):
     def test_trace_detects_added_modified_and_removed_files(self):
