@@ -9,7 +9,7 @@
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="No runtime dependencies" src="https://img.shields.io/badge/runtime%20dependencies-none-2ea44f">
   <img alt="Local-first" src="https://img.shields.io/badge/privacy-local--first-6f42c1">
-  <img alt="Version 0.11.0" src="https://img.shields.io/badge/version-0.11.0-555">
+  <img alt="Version 0.11.0" src="https://img.shields.io/badge/version-0.12.0-555">
   <img alt="Local tests reported passed by maintainer" src="https://img.shields.io/badge/local%20tests-reported%20passed-2ea44f">
   <a href="https://github.com/seren1tyy-dev/CyberToolkit/actions"><img alt="GitHub Actions" src="https://github.com/seren1tyy-dev/CyberToolkit/actions/workflows/tests.yml/badge.svg"></a>
 </p>
@@ -26,7 +26,7 @@ CyberToolkit is a Python workbench for learning defensive security, file integri
 | File inspection | `file-info`, `file-signature`, `file-compare`, `duplicates`, `inventory` | Metadata, signatures, file comparison, duplicate discovery, and SHA-256 inventory |
 | Archive safety | `archive-audit`, `entropy-check` | ZIP metadata and file entropy review |
 | Project hygiene | `secret-scan`, `folder-audit`, `permission-audit`, `redact-preview` | Secret detection, safe redaction preview, permission review, and reports |
-| Configuration review | `config-audit` | Local JSON/INI checks for risky deployment settings |
+| Configuration review | `config-audit` | Local JSON/INI checks for risky deployment settings |\n| Dependency hygiene | `requirements-audit` | Reviews requirements pins, direct references, and editable installs |
 | Developer utilities | `json-check`, `text-stats`, `text-diff`, `csv-audit`, `base64-encode`, `base64-decode`, `hex-encode`, `hex-decode`, `hash-text`, `regex-test`, `timestamp` | File comparison, CSV validation, encoding, hashing, pattern testing, and time conversion |
 | Network concepts | `ip-info`, `subnet-info`, `url-check`, `log-audit`, `ioc-extract`, `ioc-defang`, `ioc-refang` | Offline IP/CIDR calculations, URL parsing, local log summaries, and safe IOC handling |
 | Interfaces | `dashboard`, `gui`, `system-info` | Terminal menu, optional desktop UI, runtime details |
@@ -126,14 +126,14 @@ cybertoolkit text-diff ./before.txt ./after.txt
 cybertoolkit csv-audit ./dataset.csv
 cybertoolkit json-diff ./config-before.json ./config-after.json
 cybertoolkit report-html ./audit.json --output ./audit.html
-cybertoolkit config-audit ./settings.json
+cybertoolkit config-audit ./settings.json\ncybertoolkit requirements-audit ./requirements.txt
 ```
 
 The permission auditor checks POSIX file mode bits for world-writable files and group/world-readable sensitive-looking files; it is read-only and reports that detailed checks are unavailable on non-POSIX platforms. `file-compare` compares two regular files using size and SHA-256 without changing either file. `hash-verify` checks a file against a supplied SHA-256, SHA-384, SHA-512, or SHA3-256 digest and never changes the file.
 
 `entropy-check` reports Shannon byte entropy as a triage hint, not a malware verdict. `log-audit` counts common SSH/PAM-style authentication messages offline; log formats vary. `redact-preview` prints a heuristic redacted preview and never changes the original file. Base64 is encoding, not encryption. `regex-test` runs a pattern against supplied sample text; avoid untrusted pathological expressions.
 
-`subnet-info` calculates network address, broadcast address, prefix, and host counts locally without scanning a network. `text-diff` creates a unified diff for two bounded UTF-8 files. `csv-audit` checks duplicate headers, blank rows, and inconsistent column counts. `json-diff` compares nested JSON values by path and reports added, removed, and modified values. `report-html` converts a local JSON report into a self-contained HTML page; all values are HTML-escaped before rendering. `config-audit` reviews JSON and INI-style files for a small set of risky settings such as enabled debug mode, placeholder credentials, disabled TLS verification, and wildcard network listeners. It is heuristic and does not print credential values.
+`subnet-info` calculates network address, broadcast address, prefix, and host counts locally without scanning a network. `text-diff` creates a unified diff for two bounded UTF-8 files. `csv-audit` checks duplicate headers, blank rows, and inconsistent column counts. `json-diff` compares nested JSON values by path and reports added, removed, and modified values. `report-html` converts a local JSON report into a self-contained HTML page; all values are HTML-escaped before rendering. `config-audit` reviews JSON and INI-style files for a small set of risky settings such as enabled debug mode, placeholder credentials, disabled TLS verification, and wildcard network listeners. It is heuristic and does not print credential values. `requirements-audit` checks a Python requirements file for unpinned packages, wildcard pins, direct references, editable installs, and insecure HTTP package indexes. It does not check CVEs or contact package registries.
 
 `ioc-extract` searches a local text file for IP addresses, URLs, domains, email addresses, and SHA-256-like strings; results are pattern matches, not verified threat intelligence, and are not contacted. `ioc-defang` and `ioc-refang` help safely share indicators in reports. `hash-text` hashes UTF-8 input; `hex-encode` and `hex-decode` convert UTF-8 text. `inventory` writes a JSON file listing relative paths, sizes, modification times, and SHA-256 digests.
 
