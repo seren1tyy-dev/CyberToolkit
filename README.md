@@ -9,7 +9,7 @@
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="No runtime dependencies" src="https://img.shields.io/badge/runtime%20dependencies-none-2ea44f">
   <img alt="Local-first" src="https://img.shields.io/badge/privacy-local--first-6f42c1">
-  <img alt="Version 0.8.0" src="https://img.shields.io/badge/version-0.8.0-555">
+  <img alt="Version 0.9.0" src="https://img.shields.io/badge/version-0.9.0-555">
   <img alt="Local tests reported passed by maintainer" src="https://img.shields.io/badge/local%20tests-reported%20passed-2ea44f">
   <a href="https://github.com/seren1tyy-dev/CyberToolkit/actions"><img alt="GitHub Actions" src="https://github.com/seren1tyy-dev/CyberToolkit/actions/workflows/tests.yml/badge.svg"></a>
 </p>
@@ -119,14 +119,14 @@ cybertoolkit hex-decode "68656c6c6f20776f726c64"
 cybertoolkit inventory ./my-project --output inventory.json
 cybertoolkit subnet-info 192.168.1.0/24
 cybertoolkit text-diff ./before.txt ./after.txt
-cybertoolkit csv-audit ./dataset.csv
+cybertoolkit csv-audit ./dataset.csv\ncybertoolkit json-diff ./config-before.json ./config-after.json\ncybertoolkit report-html ./audit.json --output ./audit.html
 ```
 
 The permission auditor checks POSIX file mode bits for world-writable files and group/world-readable sensitive-looking files; it is read-only and reports that detailed checks are unavailable on non-POSIX platforms. `file-compare` compares two regular files using size and SHA-256 without changing either file.
 
 `entropy-check` reports Shannon byte entropy as a triage hint, not a malware verdict. `log-audit` counts common SSH/PAM-style authentication messages offline; log formats vary. `redact-preview` prints a heuristic redacted preview and never changes the original file. Base64 is encoding, not encryption. `regex-test` runs a pattern against supplied sample text; avoid untrusted pathological expressions.
 
-`subnet-info` calculates network address, broadcast address, prefix, and host counts locally without scanning a network. `text-diff` creates a unified diff for two bounded UTF-8 files. `csv-audit` checks duplicate headers, blank rows, and inconsistent column counts.
+`subnet-info` calculates network address, broadcast address, prefix, and host counts locally without scanning a network. `text-diff` creates a unified diff for two bounded UTF-8 files. `csv-audit` checks duplicate headers, blank rows, and inconsistent column counts. `json-diff` compares nested JSON values by path and reports added, removed, and modified values. `report-html` converts a local JSON report into a self-contained HTML page; all values are HTML-escaped before rendering.
 
 `ioc-extract` searches a local text file for IP addresses, URLs, domains, email addresses, and SHA-256-like strings; results are pattern matches, not verified threat intelligence, and are not contacted. `ioc-defang` and `ioc-refang` help safely share indicators in reports. `hash-text` hashes UTF-8 input; `hex-encode` and `hex-decode` convert UTF-8 text. `inventory` writes a JSON file listing relative paths, sizes, modification times, and SHA-256 digests.
 
@@ -192,7 +192,7 @@ CyberToolkit/
 - [x] Entropy triage, Base64 utilities, regex tester, timestamp conversion
 - [x] Authentication log summary and secret redaction preview
 - [x] IOC extraction/defanging, text hashing, hex conversion, and directory inventory
-- [x] Offline subnet calculator, text diff, and CSV structure auditor
+- [x] Offline subnet calculator, text diff, and CSV structure auditor\n- [x] Nested JSON diff and standalone, HTML-escaped report export
 - [x] Unit tests and multi-version CI
 - [ ] Signed baselines and configurable ignore rules
 - [ ] Desktop timeline filtering and export profiles
