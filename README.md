@@ -26,7 +26,7 @@ CyberToolkit is a beginner-friendly command-line workbench for learning defensiv
 | Project hygiene | `secret-scan` | Find common secret-like patterns in local text |
 | Developer utilities | `json-check`, `text-stats` | Validate JSON and inspect text files |
 | Auditing | `folder-audit` | Export a read-only JSON hygiene report |
-| Environment | `system-info`, `dashboard` | Runtime summary and interactive menu |
+| Environment | `system-info`, `dashboard`, `gui` | Runtime summary, terminal menu and desktop interface |
 
 ## Quick start
 
@@ -37,6 +37,7 @@ git clone https://github.com/seren1tyy-dev/CyberToolkit.git
 cd CyberToolkit
 python cybertoolkit.py --help
 python cybertoolkit.py dashboard
+python cybertoolkit.py gui
 ```
 
 Optional installation:
@@ -91,9 +92,12 @@ python cybertoolkit.py folder-audit ./my-project --output audit.json
 
 The secret scanner reports only file, line, and pattern category—not the matched value. It is heuristic, can miss credentials, and can produce false positives. If a real credential may have been exposed, rotate it. Avoid scanning folders you are not authorized to inspect.
 
-## Interactive dashboard
+## Interfaces
 
-Run `python cybertoolkit.py dashboard` for the numbered terminal menu. Select a tool, enter its arguments, and type `back` to return to the menu. Use `--help` on any command for its arguments.
+- `python cybertoolkit.py dashboard` opens the interactive terminal menu. Select a tool, enter its arguments, and type `back` to return to the menu.
+- `python cybertoolkit.py gui` opens the optional dark desktop interface built with Tkinter. It lets you select tools, enter arguments, and view output in one window. The password-check input is masked.
+
+Tkinter is part of many standard Python distributions, but may need to be installed separately on some Linux systems. If it is unavailable, the command-line tools remain usable.
 
 ## Tests
 
@@ -137,6 +141,7 @@ CyberToolkit is a learning project, not a replacement for professional security 
 - [x] JSON validation and text statistics
 - [x] Read-only folder hygiene report export
 - [x] Interactive terminal dashboard
+- [x] Optional desktop GUI (Tkinter)
 - [x] Unit tests and multi-version CI
 - [ ] Optional exportable audit reports
 - [ ] Configuration profiles and richer terminal output
