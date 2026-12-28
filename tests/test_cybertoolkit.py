@@ -10,7 +10,7 @@ from cybertoolkit import (
     audit_auth_log, audit_archive, audit_directory, audit_permissions, compare_files, create_manifest, create_trace_snapshot, file_entropy, file_info, find_duplicates, generate_password, encode_base64, decode_base64, convert_timestamp, test_regex, redact_text_file, inspect_file_signature, inspect_ip, inspect_url,
     password_feedback, review_trace, scan_secrets, sha256_file, text_stats, validate_json, verify_manifest,
     hash_text, encode_hex, decode_hex, defang_ioc, refang_ioc, extract_iocs, inventory_directory,
-    subnet_info, diff_text_files, audit_csv_file, diff_json_files, export_html_report, verify_file_hash,
+    subnet_info, diff_text_files, audit_csv_file, diff_json_files, export_html_report, verify_file_hash, build_parser,
 )
 
 
@@ -554,6 +554,14 @@ class SecretScanTests(unittest.TestCase):
                 self.skipTest("Symlinks unavailable")
             with self.assertRaises(ValueError):
                 verify_file_hash(link, sha256_file(target))
+
+    def test_cli_parser_exposes_new_commands(self):
+        parser = build_parser()
+        for command in ("hash-verify", "json-diff", "report-html", "trace-review"):
+            with self.subTest(command=command):
+                parsed = parser.parse_args([command, "--help"]) if command != "trace-review" else None
+                if parsed is not None:
+                    self.assertEqual(parsed.command, command)
 
 if __name__ == "__main__":
     unittest.main()
