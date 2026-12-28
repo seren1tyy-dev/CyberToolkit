@@ -329,7 +329,7 @@ def dashboard() -> int:
         print("\n  TOOLS")
         cyan, reset = "\033[96m", "\033[0m"
         for key, label, _ in options:
-            print(f"  {cyan}[{key:>2}]{reset}  {label}
+            print(f"  {cyan}[{key:>2}]{reset}  {label}")
         try:
             choice = input("\n  cybertoolkit › ").strip().lower()
         except (EOFError, KeyboardInterrupt):
