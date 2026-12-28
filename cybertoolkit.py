@@ -880,12 +880,13 @@ def _flatten_json(value: object, prefix: str = "$") -> dict[str, object]:
         if not value:
             flattened[prefix] = {}
         for key in sorted(value):
-            flattened.update(_flatten_json(value[key], f"{prefix}.{key}"))
+            escaped_key = str(key).replace("~", "~0").replace("/", "~1")
+            flattened.update(_flatten_json(value[key], f"{prefix}/{escaped_key}"))
     elif isinstance(value, list):
         if not value:
             flattened[prefix] = []
         for index, item in enumerate(value):
-            flattened.update(_flatten_json(item, f"{prefix}[{index}]"))
+            flattened.update(_flatten_json(item, f"{prefix}/{index}"))
     else:
         flattened[prefix] = value
     return flattened
@@ -948,8 +949,7 @@ def export_html_report(source: Path, output: Path) -> dict[str, object]:
                 return "<em>Empty list</em>"
             return "<ol>" + "".join("<li>" + render(item) + "</li>" for item in value) + "</ol>"
         return "<code>" + html.escape(
-            json.dumps(value, ensure_ascii=False) if isinstance(value, str)
-            else str(value)
+            json.dumps(value, ensure_ascii=False)
         ) + "</code>"
 
     body = render(data)
