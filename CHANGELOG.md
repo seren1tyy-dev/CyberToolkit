@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+
+- Added local IOC-like string extraction for IPv4 addresses, URLs, domains, email addresses, and SHA-256 strings.
+- Added IOC defanging/refanging helpers for safer indicator sharing.
+- Added UTF-8 text hashing, hexadecimal encoding/decoding, and detailed directory inventory export.
+- Integrated the new tools into CLI, terminal dashboard, and desktop GUI, with regression tests.
+
+
 ## 0.6.0
 
 - Added local file entropy estimation for triage (not a malware verdict).
