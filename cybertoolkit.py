@@ -6,6 +6,7 @@ import argparse
 import base64
 import binascii
 import getpass
+import csv
 import hashlib
 import ipaddress
 import os
@@ -25,7 +26,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 CHUNK_SIZE = 1024 * 1024
 MAX_TEXT_SCAN = 2_000_000
 SKIP_DIRS = {".git", ".venv", "__pycache__", "node_modules", ".mypy_cache", ".pytest_cache"}
@@ -689,6 +690,99 @@ def audit_auth_log(path: Path) -> dict[str, object]:
             "note": "Offline pattern counts only; formats vary and counts are not proof of an incident."}
 
 
+def hash_text(value: str, algorithm: str = "sha256") -> str:
+    """Hash UTF-8 text with a supported standard digest."""
+    if algorithm not in hashlib.algorithms_guaranteed:
+        raise ValueError(f"Unsupported hash algorithm: {algorithm}")
+    return hashlib.new(algorithm, value.encode("utf-8")).hexdigest()
+
+
+def encode_hex(value: str) -> str:
+    return value.encode("utf-8").hex()
+
+
+def decode_hex(value: str) -> str:
+    try:
+        return bytes.fromhex(value).decode("utf-8")
+    except (ValueError, UnicodeDecodeError) as error:
+        raise ValueError("Input is not valid hexadecimal UTF-8 text.") from error
+
+
+def defang_ioc(value: str) -> str:
+    """Make common indicators less clickable when sharing in reports."""
+    result = value.replace("https://", "hxxps://").replace("http://", "hxxp://")
+    result = result.replace(".", "[.]").replace("@", "[@]")
+    return result
+
+
+def refang_ioc(value: str) -> str:
+    """Reverse common IOC defanging conventions."""
+    result = value.replace("hxxps://", "https://").replace("hxxp://", "http://")
+    return result.replace("[.]", ".").replace("[@]", "@")
+
+
+def extract_iocs(path: Path) -> dict[str, object]:
+    """Extract common IOC-like strings from a bounded local text file."""
+    if not path.is_file() or path.is_symlink():
+        raise ValueError(f"Not a regular, non-symlink file: {path}")
+    if path.stat().st_size > MAX_TEXT_SCAN:
+        raise ValueError(f"Text file exceeds the {MAX_TEXT_SCAN}-byte analysis limit.")
+    try:
+        content = path.read_text(encoding="utf-8", errors="replace")
+    except OSError as error:
+        raise ValueError(f"Cannot read file: {error}") from error
+    patterns = {
+        "ipv4": r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])",
+        "url": r"https?://[^\s<>\"']+",
+        "email": r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
+        "sha256": r"\b[a-fA-F0-9]{64}\b",
+        "domain": r"(?<![@\w-])(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}(?![\w-])",
+    }
+    found: dict[str, list[str]] = {}
+    for kind, pattern in patterns.items():
+        values = list(dict.fromkeys(match.rstrip(".,;:!?)\"]}") for match in re.findall(pattern, content)))
+        if kind == "ipv4":
+            values = [value for value in values if _valid_ipv4(value)]
+        found[kind] = values
+    return {"file": path.name, "indicators": found,
+            "total": sum(len(values) for values in found.values()),
+            "note": "Pattern-based extraction only. Indicators are unverified and were not contacted."}
+
+
+def _valid_ipv4(value: str) -> bool:
+    try:
+        return isinstance(ipaddress.ip_address(value), ipaddress.IPv4Address)
+    except ValueError:
+        return False
+
+
+def inventory_directory(directory: Path, output: Path | None = None) -> dict[str, object]:
+    """Create a read-only detailed inventory with sizes, timestamps and SHA-256."""
+    root = directory.resolve()
+    if not root.is_dir():
+        raise ValueError(f"Not a directory: {directory}")
+    excluded = output.resolve() if output else None
+    entries: list[dict[str, object]] = []
+    errors: list[str] = []
+    for path in iter_files(root):
+        if excluded and path.resolve() == excluded:
+            continue
+        try:
+            info = path.stat()
+            entries.append({
+                "path": path.relative_to(root).as_posix(),
+                "size_bytes": info.st_size,
+                "modified_utc": datetime.fromtimestamp(info.st_mtime, timezone.utc).isoformat(timespec="seconds"),
+                "sha256": sha256_file(path),
+            })
+        except OSError as error:
+            errors.append(f"{path.relative_to(root).as_posix()}: {error}")
+    return {"format": "cybertoolkit-inventory", "version": 1,
+            "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "directory": str(root), "files": entries, "errors": errors,
+            "total_files": len(entries), "total_bytes": sum(item["size_bytes"] for item in entries)}
+
+
 def system_info() -> dict[str, str]:
     return {"operating_system": platform.system(), "release": platform.release(),
             "architecture": platform.machine(), "python": platform.python_version(),
@@ -754,6 +848,10 @@ def gui() -> int:
         ("Base64 decode", "base64-decode"), ("Regex tester", "regex-test"),
         ("Timestamp converter", "timestamp"), ("Auth log audit", "log-audit"),
         ("Secret redaction preview", "redact-preview"),
+        ("IOC extractor", "ioc-extract"), ("IOC defang", "ioc-defang"),
+        ("IOC refang", "ioc-refang"), ("Text hasher", "hash-text"),
+        ("Hex encode", "hex-encode"), ("Hex decode", "hex-decode"),
+        ("Directory inventory", "inventory"),
         ("Password check", "password-check"), ("Password generator", "password-generate"),
         ("File SHA-256", "hash-file"), ("File information", "file-info"),
         ("Directory manifest", "hash-dir"), ("Verify manifest", "verify-manifest"),
@@ -889,6 +987,22 @@ def build_parser() -> argparse.ArgumentParser:
     log.add_argument("file", type=Path)
     redact = commands.add_parser("redact-preview", help="preview heuristic secret redaction without changing a file")
     redact.add_argument("file", type=Path)
+    htext = commands.add_parser("hash-text", help="calculate a digest of UTF-8 text")
+    htext.add_argument("text")
+    htext.add_argument("--algorithm", choices=("sha256", "sha384", "sha512", "sha3_256"), default="sha256")
+    henc = commands.add_parser("hex-encode", help="encode UTF-8 text as hexadecimal")
+    henc.add_argument("text")
+    hdec = commands.add_parser("hex-decode", help="decode hexadecimal UTF-8 text")
+    hdec.add_argument("text")
+    defang = commands.add_parser("ioc-defang", help="defang an indicator before sharing it")
+    defang.add_argument("indicator")
+    refang = commands.add_parser("ioc-refang", help="refang a previously defanged indicator")
+    refang.add_argument("indicator")
+    iocs = commands.add_parser("ioc-extract", help="extract IOC-like strings from a local text file")
+    iocs.add_argument("file", type=Path)
+    inventory = commands.add_parser("inventory", help="create a detailed local file inventory")
+    inventory.add_argument("directory", type=Path)
+    inventory.add_argument("-o", "--output", type=Path, default=Path("cybertoolkit-inventory.json"))
     commands.add_parser("system-info", help="show basic local runtime information")
     audit = commands.add_parser("folder-audit", help="create a read-only JSON hygiene report for a directory")
     audit.add_argument("directory", type=Path)
@@ -926,6 +1040,13 @@ def dashboard() -> int:
         ("25", "Timestamp converter", "timestamp"),
         ("26", "Authentication log audit", "log-audit"),
         ("27", "Secret redaction preview", "redact-preview"),
+        ("28", "IOC extractor", "ioc-extract"),
+        ("29", "IOC defang", "ioc-defang"),
+        ("30", "IOC refang", "ioc-refang"),
+        ("31", "Text hasher", "hash-text"),
+        ("32", "Hex encode", "hex-encode"),
+        ("33", "Hex decode", "hex-decode"),
+        ("34", "Directory inventory", "inventory"),
         ("0", "Quit", "quit"),
     ]
     while True:
@@ -1138,6 +1259,49 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Redactions: {result['redactions']} • Original unchanged")
         print(result["preview"])
         print(result["note"])
+        return 0
+    if args.command == "hash-text":
+        print(f"{args.algorithm.upper()}  {hash_text(args.text, args.algorithm)}")
+        return 0
+    if args.command == "hex-encode":
+        print(encode_hex(args.text))
+        return 0
+    if args.command == "hex-decode":
+        try:
+            print(decode_hex(args.text))
+        except ValueError as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 2
+        return 0
+    if args.command == "ioc-defang":
+        print(defang_ioc(args.indicator))
+        return 0
+    if args.command == "ioc-refang":
+        print(refang_ioc(args.indicator))
+        return 0
+    if args.command == "ioc-extract":
+        try:
+            result = extract_iocs(args.file)
+        except (OSError, ValueError) as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
+        print(f"Indicators found: {result['total']}")
+        for kind, values in result["indicators"].items():
+            print(f"\n{kind.upper()} ({len(values)})")
+            for value in values:
+                print(f"  {defang_ioc(value)}")
+        print(result["note"])
+        return 0
+    if args.command == "inventory":
+        try:
+            result = inventory_directory(args.directory, args.output)
+            args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+        except (OSError, ValueError) as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
+        print(f"Inventory saved: {args.output}")
+        print(f"Files: {result['total_files']} • Total bytes: {result['total_bytes']}")
+        print(f"Read errors: {len(result['errors'])}")
         return 0
     if args.command == "system-info":
         for key, value in system_info().items():
