@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 
 from cybertoolkit import (
-    create_manifest, file_info, generate_password, inspect_ip, inspect_url,
-    password_feedback, scan_secrets, sha256_file, verify_manifest,
+    create_manifest, file_info, find_duplicates, generate_password, inspect_ip, inspect_url,
+    password_feedback, scan_secrets, sha256_file, text_stats, validate_json, verify_manifest,
 )
 
 
@@ -109,6 +109,51 @@ class DirectoryIntegrityTests(unittest.TestCase):
             root.mkdir()
             manifest = Path(tmp) / "bad.json"
             manifest.write_text('{"format":"other","version":1,"files":{}}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                verify_manifest(root, manifest)
+
+
+class ExtraUtilityTests(unittest.TestCase):
+    def test_duplicate_finder_groups_identical_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "one.txt").write_text("same", encoding="utf-8")
+            (root / "two.txt").write_text("same", encoding="utf-8")
+            (root / "three.txt").write_text("different", encoding="utf-8")
+            self.assertEqual(find_duplicates(root), [["one.txt", "two.txt"]])
+
+    def test_duplicate_finder_empty_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(find_duplicates(Path(tmp)), [])
+
+    def test_json_validator_valid_and_invalid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "data.json"
+            path.write_text('{"ok": true}', encoding="utf-8")
+            self.assertEqual(validate_json(path)["type"], "object")
+            path.write_text('{"broken":', encoding="utf-8")
+            result = validate_json(path)
+            self.assertFalse(result["valid"])
+            self.assertEqual(result["line"], 1)
+
+    def test_text_stats_counts_utf8_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "text.txt"
+            path.write_text("Bonjour monde\nété", encoding="utf-8")
+            result = text_stats(path)
+            self.assertEqual(result["words"], 3)
+            self.assertEqual(result["lines"], 2)
+            self.assertGreater(result["bytes"], result["characters"])
+
+    def test_manifest_rejects_parent_traversal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "target"
+            root.mkdir()
+            manifest = Path(tmp) / "bad.json"
+            manifest.write_text(json.dumps({
+                "format": "cybertoolkit-manifest", "version": 1,
+                "files": {"../outside.txt": "0" * 64}
+            }), encoding="utf-8")
             with self.assertRaises(ValueError):
                 verify_manifest(root, manifest)
 
