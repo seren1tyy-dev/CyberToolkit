@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from cybertoolkit import (
-    create_manifest, file_info, find_duplicates, generate_password, inspect_ip, inspect_url,
+    audit_directory, create_manifest, file_info, find_duplicates, generate_password, inspect_ip, inspect_url,
     password_feedback, scan_secrets, sha256_file, text_stats, validate_json, verify_manifest,
 )
 
@@ -144,6 +144,16 @@ class ExtraUtilityTests(unittest.TestCase):
             self.assertEqual(result["words"], 3)
             self.assertEqual(result["lines"], 2)
             self.assertGreater(result["bytes"], result["characters"])
+
+    def test_folder_audit_summarizes_files_and_duplicates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "one.txt").write_text("same", encoding="utf-8")
+            (root / "two.txt").write_text("same", encoding="utf-8")
+            report = audit_directory(root)
+            self.assertEqual(report["summary"]["files"], 2)
+            self.assertEqual(report["summary"]["total_bytes"], 8)
+            self.assertEqual(report["duplicate_groups"], [["one.txt", "two.txt"]])
 
     def test_manifest_rejects_parent_traversal(self):
         with tempfile.TemporaryDirectory() as tmp:
