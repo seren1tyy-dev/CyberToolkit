@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+- Added read-only file comparison using size and SHA-256.
+- Added a POSIX permission auditor for world-writable files and exposed sensitive-looking files.
+- Added CLI, terminal dashboard, and desktop GUI entries for the new tools.
+- Added regression tests for identical/different files and risky permission bits.
+
 ## 0.4.0
 
 - Introduced CyberTrace baseline capture and explainable folder-change review.
