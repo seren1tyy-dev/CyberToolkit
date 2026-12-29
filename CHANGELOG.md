@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.13.0
+
+- Added optional `cybertoolkit-plus` companion CLI.
+- Added a dark Tkinter dashboard with local statistics and recent activity.
+- Added passive domain OSINT using the system DNS resolver only.
+- Added bounded offline classic Ethernet PCAP analysis.
+- Added local password-strength feedback with hidden terminal input and no password retention.
+- Added a local threat-indicator store and text correlation for IPs, domains, URLs and hashes.
+- Added a minimal local Python plugin registry and beginner documentation.
+- Added unit tests for input validation, PCAP boundaries, indicators and plugins.
+- Preserved the original `cybertoolkit` command.
+
+
 ## 0.12.0
 
 - Added `requirements-audit` for Python dependency pinning, direct references, editable installs, and insecure package indexes.
