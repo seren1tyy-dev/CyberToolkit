@@ -42,7 +42,7 @@ class DomainTests(unittest.TestCase):
 
 class PcapTests(unittest.TestCase):
     def test_empty_valid_ethernet_pcap(self):
-        header = b"\\xd4\\xc3\\xb2\\xa1" + struct.pack("<HHIIII", 2, 4, 0, 0, 65535, 1)
+        header = b"\xd4\xc3\xb2\xa1" + struct.pack("<HHIIII", 2, 4, 0, 0, 65535, 1)
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "empty.pcap"
             path.write_bytes(header)
@@ -100,8 +100,8 @@ class PluginTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "sample.py"
             path.write_text(
-                "def register(registry):\\n"
-                "    registry.register('sample-plugin', 'sample', lambda args: args)\\n",
+                "def register(registry):\n"
+                "    registry.register('sample-plugin', 'sample', lambda args: args)\n",
                 encoding="utf-8",
             )
             registry = plus.load_plugins(Path(temp))
