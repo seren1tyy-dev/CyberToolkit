@@ -16,9 +16,7 @@ import socket
 import string
 import struct
 import sys
-import tkinter as tk
 from pathlib import Path
-from tkinter import ttk
 from typing import Any, Callable
 
 VERSION = "0.13.0"
@@ -305,6 +303,8 @@ def append_history(action: str, summary: str) -> None:
 def launch_dashboard() -> int:
     """Launch a compact dark desktop dashboard; Tkinter is optional."""
     try:
+        import tkinter as tk
+        from tkinter import ttk
         root = tk.Tk()
     except tk.TclError as exc:
         print(f"Dashboard unavailable: {exc}. Use CLI commands instead.", file=sys.stderr)
