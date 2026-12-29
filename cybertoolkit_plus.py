@@ -304,7 +304,11 @@ def launch_dashboard() -> int:
     """Launch a compact dark desktop dashboard; Tkinter is optional."""
     try:
         import tkinter as tk
-        from tkinter import ttk
+        from tkinter import filedialog, simpledialog, ttk
+    except ImportError as exc:
+        print(f"Tkinter is unavailable: {exc}. Use CLI commands instead.", file=sys.stderr)
+        return 2
+    try:
         root = tk.Tk()
     except tk.TclError as exc:
         print(f"Dashboard unavailable: {exc}. Use CLI commands instead.", file=sys.stderr)
@@ -357,8 +361,39 @@ def launch_dashboard() -> int:
             view.insert("end", f"{row.get('time','')}  ·  {row.get('action','')}\n{row.get('summary','')}\n\n")
         if not view.get("1.0", "end").strip(): view.insert("end", "No actions recorded yet.\n")
     def show_command(command: str) -> None:
+        try:
+            if command == "osint-domain":
+                value = simpledialog.askstring("Domain OSINT", "Hostname to inspect:", parent=root)
+                if not value: return
+                result = osint_domain_profile(value)
+                append_history("osint-domain", value)
+            elif command == "pcap-analyze":
+                selected = filedialog.askopenfilename(parent=root, title="Select a classic PCAP capture",
+                    filetypes=[("PCAP captures", "*.pcap *.cap"), ("All files", "*.*")])
+                if not selected: return
+                result = _read_pcap(Path(selected))
+                append_history("pcap-analyze", f"{Path(selected).name}: {result['packets']} packets")
+            elif command == "password-lab":
+                value = simpledialog.askstring("Password Lab", "Password to evaluate (not stored):",
+                                               show="*", parent=root)
+                if value is None: return
+                result = analyze_password(value)
+                append_history("password-lab", f"Evaluated password length {len(value)} (no password retained)")
+                value = ""
+            elif command == "intel-list":
+                result = intel_list()
+            elif command == "plugins-list":
+                result = load_plugins().list()
+            else:
+                result = {"guide": "Run cybertoolkit-plus docs in a terminal for the chapter selector.",
+                          "chapters": ["Getting started", "Domain OSINT", "PCAP Analyzer",
+                                       "Password Lab", "Threat Intelligence", "Plugins"]}
+            refresh()
+            view.insert("end", f"\n{command.upper()}\n{'-' * 32}\n")
+            view.insert("end", json.dumps(result, indent=2, ensure_ascii=False, default=str) + "\n")
+        except (OSError, UnicodeError, ValueError, socket.error) as exc:
+            view.insert("end", f"\n{command}: {exc}\n")
         refresh()
-        view.insert("end", f"\nSelected: cybertoolkit-plus {command}\nRun this command in your terminal for full input options.\n")
     refresh()
     ttk.Label(outer, text="Offline-first • No telemetry • Inspect only data you are authorized to analyze", style="Muted.TLabel").pack(anchor="w")
     root.mainloop()
