@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cybertoolkit"
-version = "0.13.0"
+version = "0.14.0"
 description = "Local-first defensive security and developer utility workbench"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -12,10 +12,10 @@ dependencies = []
 
 [project.scripts]
 cybertoolkit = "cybertoolkit:main"
-cybertoolkit-plus = "cybertoolkit_plus:main"
+cybertoolkit-plus = "cybertoolkit_plus:main"\ncybertoolkit-triage = "cybertoolkit_triage:main"
 
 [tool.setuptools]
-py-modules = ["cybertoolkit", "cybertoolkit_plus"]
+py-modules = ["cybertoolkit", "cybertoolkit_plus", "cybertoolkit_triage"]
 
 [tool.ruff]
 line-length = 88
