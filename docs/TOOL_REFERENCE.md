@@ -79,3 +79,21 @@ All commands are local utilities. Run `cybertoolkit COMMAND --help` for exact ar
 - Heuristic matches can be false positives and may miss real issues.
 - Commands do not contact remote IP addresses, resolve DNS, open URLs, or send telemetry.
 - Use the tools only with files and systems you own or are authorized to inspect.
+
+
+## CyberToolkit Plus commands
+
+Run `cybertoolkit-plus COMMAND --help` for the exact syntax.
+
+| Command | What it does |
+|---|---|
+| `dashboard` | Opens the dark desktop dashboard with local statistics and recent actions. |
+| `osint-domain` | Performs a passive system-resolver lookup for a domain; no port scanning or HTTP requests. |
+| `pcap-analyze` | Summarizes classic Ethernet PCAP metadata offline (PCAPNG is not supported). |
+| `password-lab` | Gives local heuristic password feedback; hidden input is not retained or transmitted. |
+| `intel-add` / `intel-list` | Maintains a local IP, domain, URL and hash indicator store. |
+| `intel-correlate` | Finds literal matches from the local indicator store in a text file. |
+| `plugins-list` / `plugin-run` | Lists and runs trusted local Python plugins. Plugins are not sandboxed. |
+| `docs` | Opens the interactive beginner guide. |
+
+See [PLUS_GUIDE.md](PLUS_GUIDE.md) for examples, limitations and the plugin API.

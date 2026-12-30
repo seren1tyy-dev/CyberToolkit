@@ -215,3 +215,24 @@ CyberToolkit/
 ## Contributing, security, and license
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). No license has been added; standard copyright applies and reuse is not automatically granted.
+
+
+## CyberToolkit Plus · v0.13.0
+
+The optional `cybertoolkit-plus` command adds a desktop dashboard, passive domain OSINT, classic Ethernet PCAP summaries, local password feedback, a local IOC store, a small plugin API, and an interactive beginner guide.
+
+```bash
+cybertoolkit-plus dashboard
+cybertoolkit-plus osint-domain example.org
+cybertoolkit-plus pcap-analyze capture.pcap --output report.json
+cybertoolkit-plus password-lab
+cybertoolkit-plus intel-add domain example.org --source training
+cybertoolkit-plus intel-list
+cybertoolkit-plus intel-correlate sample.log
+cybertoolkit-plus plugins-list
+cybertoolkit-plus docs
+```
+
+See [the CyberToolkit Plus beginner guide](docs/PLUS_GUIDE.md) for examples, format limits, plugin development, and safety notes. The original `cybertoolkit` CLI remains available.
+
+**Scope:** domain lookup uses the system resolver only; PCAP analysis is offline and supports classic Ethernet PCAP; password feedback is heuristic and not a breach check; IOC correlation is local literal matching. Plugins are executable Python and must be trusted.
