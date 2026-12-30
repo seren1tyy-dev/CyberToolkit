@@ -1,0 +1,18 @@
+from cybertoolkit_ioc import extract_iocs
+
+
+def test_extracts_unique_ipv4_domains_and_hashes():
+    md5 = "d41d8cd98f00b204e9800998ecf8427e"
+    sha1 = "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+    sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    result = extract_iocs(
+        f"Host EXAMPLE.com contacted 203.0.113.8 twice; bad 999.1.1.1 "
+        f"hashes {md5} {sha1} {sha256} and example.com"
+    )
+    assert result["ipv4"] == ["203.0.113.8"]
+    assert result["domains"] == ["example.com"]
+    assert result["hashes"] == {"md5": [md5], "sha1": [sha1], "sha256": [sha256]}
+
+
+def test_does_not_extract_email_domain_as_host():
+    assert extract_iocs("contact analyst@example.com")["domains"] == []
