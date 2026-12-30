@@ -12,7 +12,8 @@ dependencies = []
 
 [project.scripts]
 cybertoolkit = "cybertoolkit:main"
-cybertoolkit-plus = "cybertoolkit_plus:main"\ncybertoolkit-triage = "cybertoolkit_triage:main"
+cybertoolkit-plus = "cybertoolkit_plus:main"
+cybertoolkit-triage = "cybertoolkit_triage:main"
 
 [tool.setuptools]
 py-modules = ["cybertoolkit", "cybertoolkit_plus", "cybertoolkit_triage"]
