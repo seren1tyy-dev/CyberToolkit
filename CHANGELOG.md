@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.0
+
+- Added `cybertoolkit-triage` for chunked multi-algorithm local file hashing.
+- Added deterministic SHA-256 directory manifests and read-only added/removed/modified verification.
+- Added offline authentication-log triage for common authentication events and repeated source-address review alerts.
+- Added JSON/CSV report export, bounded inputs, symlink rejection, regression tests, and beginner documentation.
+
+
 ## 0.13.0
 
 - Added optional `cybertoolkit-plus` companion CLI.
