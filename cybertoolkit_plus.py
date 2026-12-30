@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
-VERSION = "0.13.0"
+VERSION = "0.14.0"
 MAX_PCAP_BYTES = 128 * 1024 * 1024
 MAX_PACKET_BYTES = 4 * 1024 * 1024
 DEFAULT_HOME = Path.home() / ".cybertoolkit"
