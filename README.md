@@ -28,7 +28,8 @@ CyberToolkit is a Python workbench for learning defensive security, file integri
 | Configuration review | `config-audit` | Local JSON/INI checks for risky deployment settings |
 | Dependency hygiene | `requirements-audit` | Reviews requirements pins, direct references, and editable installs |
 | Developer utilities | `json-check`, `text-stats`, `text-diff`, `csv-audit`, `base64-encode`, `base64-decode`, `hex-encode`, `hex-decode`, `hash-text`, `regex-test`, `timestamp` | File comparison, CSV validation, encoding, hashing, pattern testing, and time conversion |
-| Network concepts | `ip-info`, `subnet-info`, `url-check`, `log-audit`, `ioc-extract`, `ioc-defang`, `ioc-refang` | Offline IP/CIDR calculations, URL parsing, local log summaries, and safe IOC handling |\n| Passive web review | `cybertoolkit-web-audit` | DNS resolution, verified TLS handshake, HTTP HEAD security-header review for one authorized public hostname |
+| Network concepts | `ip-info`, `subnet-info`, `url-check`, `log-audit`, `ioc-extract`, `ioc-defang`, `ioc-refang` | Offline IP/CIDR calculations, URL parsing, local log summaries, and safe IOC handling |
+| Passive web review | `cybertoolkit-web-audit` | DNS resolution, verified TLS handshake, HTTP HEAD security-header review for one authorized public hostname |
 | Interfaces | `dashboard`, `gui`, `system-info` | Terminal menu, optional desktop UI, runtime details |
 
 ## Quick start
@@ -48,7 +49,7 @@ cybertoolkit gui
 
 If you prefer not to install it, run commands with `python cybertoolkit.py`.
 
-## Offline IOC extraction\n\nExtract indicators from a local text report without contacting external services. IPv4 and IPv6 addresses are validated, domains are normalized to lowercase, and MD5/SHA-1/SHA-256 hashes are deduplicated. Input is limited to 16 MiB.\n\n```bash\ncybertoolkit-ioc ./incident-notes.txt\n```\n\n## Passive HTTPS posture review\n\nReview DNS resolution, the verified TLS certificate, and common browser security headers for one public hostname you own or are explicitly authorized to assess:\n\n```bash\ncybertoolkit-web-audit example.org\n```\n\nThis performs DNS resolution, one TLS connection to TCP/443, and a single `HEAD /` request. It does not crawl, follow redirects, scan ports, or send exploit payloads. Private, loopback, link-local, and reserved IP destinations are rejected. Only the first resolved public address is checked. Findings are heuristic configuration observations, not proof of vulnerability or security. No credentials or response bodies are collected.\n\nThe output is JSON. Extraction is heuristic: review context before treating a match as an indicator.\n\n## Offline IOC extraction
+## Offline IOC extraction
 
 Extract indicators from a local text report without contacting external services. IPv4 and IPv6 addresses are validated, IPv6 values are normalized, domains are lowercased, and MD5/SHA-1/SHA-256 hashes are deduplicated. Input is limited to 16 MiB.
 
@@ -57,6 +58,16 @@ cybertoolkit-ioc ./incident-notes.txt
 ```
 
 The output is JSON. Extraction is heuristic: review context before treating a match as an indicator.
+
+## Passive HTTPS posture review
+
+Review DNS resolution, the verified TLS certificate, and common browser security headers for one public hostname you own or are explicitly authorized to assess:
+
+```bash
+cybertoolkit-web-audit example.org
+```
+
+This performs DNS resolution, one TLS connection to TCP/443, and a single `HEAD /` request. It does not crawl, follow redirects, scan ports, or send exploit payloads. Private, loopback, link-local, and reserved IP destinations are rejected. Only the first resolved public address is checked. Findings are heuristic configuration observations, not proof of vulnerability or security. No credentials or response bodies are collected.
 
 ## The original feature: CyberTrace
 
