@@ -65,4 +65,5 @@ jobs:
           cybertoolkit-triage hash --help
           cybertoolkit-triage manifest --help
           cybertoolkit-triage verify --help
-          cybertoolkit-triage log-audit --help\n          cybertoolkit-ioc --help
+          cybertoolkit-triage log-audit --help
+          cybertoolkit-ioc --help
