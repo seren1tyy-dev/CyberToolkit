@@ -192,7 +192,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("domain", help="DNS hostname you own or are authorized to assess")
     parser.add_argument("--timeout", type=float, default=5.0, help="connection timeout (1–10 seconds)")
-    parser.add_argument("--json", action="store_true", help="emit JSON (default)")
     return parser
 
 
