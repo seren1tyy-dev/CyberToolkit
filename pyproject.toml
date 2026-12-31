@@ -15,9 +15,10 @@ cybertoolkit = "cybertoolkit:main"
 cybertoolkit-plus = "cybertoolkit_plus:main"
 cybertoolkit-triage = "cybertoolkit_triage:main"
 cybertoolkit-ioc = "cybertoolkit_ioc:main"
+cybertoolkit-web-audit = "cybertoolkit_web_audit:main"
 
 [tool.setuptools]
-py-modules = ["cybertoolkit", "cybertoolkit_plus", "cybertoolkit_triage", "cybertoolkit_ioc"]
+py-modules = ["cybertoolkit", "cybertoolkit_plus", "cybertoolkit_triage", "cybertoolkit_ioc", "cybertoolkit_web_audit"]
 
 [tool.ruff]
 line-length = 88
