@@ -10,10 +10,17 @@ def test_extracts_unique_ipv4_domains_and_hashes():
         f"hashes {md5} {sha1} {sha256} and example.com"
     )
     assert result["ipv4"] == ["203.0.113.8"]
+    assert result["ipv6"] == []
     assert result["domains"] == ["example.com"]
     assert result["hashes"] == {"md5": [md5], "sha1": [sha1], "sha256": [sha256]}
 
 
 def test_does_not_extract_email_domain_as_host():
     assert extract_iocs("contact analyst@example.com")["domains"] == []
-\n\ndef test_extracts_unique_ipv6_addresses_and_ignores_invalid_tokens():\n    result = extract_iocs("router [2001:0db8:0:0:0:0:0:1], repeat 2001:db8::1 and invalid 2001:db8::zz")\n    assert result["ipv6"] == ["2001:db8::1"]\n
+
+
+def test_extracts_unique_ipv6_addresses_and_ignores_invalid_tokens():
+    result = extract_iocs(
+        "router [2001:0db8:0:0:0:0:0:1], repeat 2001:db8::1 and invalid 2001:db8::zz"
+    )
+    assert result["ipv6"] == ["2001:db8::1"]
