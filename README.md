@@ -13,7 +13,7 @@
   <a href="https://github.com/seren1tyy-dev/CyberToolkit/actions"><img alt="GitHub Actions" src="https://github.com/seren1tyy-dev/CyberToolkit/actions/workflows/tests.yml/badge.svg"></a>
 </p>
 
-CyberToolkit is a Python workbench for learning defensive security, file integrity, and practical developer hygiene. Its tools are designed to work locally: they do not contact remote hosts, upload files, or send telemetry.
+CyberToolkit is a Python workbench for learning defensive security, file integrity, and practical developer hygiene. Most tools run locally without contacting remote hosts or sending telemetry. The optional passive HTTPS audit contacts only the explicitly supplied public hostname, using DNS, a verified TLS handshake, and one HTTP HEAD request.
 
 ## At a glance
 
@@ -191,18 +191,26 @@ GitHub Actions runs compilation, unit tests, and CLI smoke checks on Python 3.10
 
 ```text
 CyberToolkit/
-├── .github/workflows/tests.yml
-├── .github/workflows/codeql.yml
-├── docs/CYBERTRACE.md
-├── docs/USER_GUIDE.md
-├── docs/TOOL_REFERENCE.md
-├── tests/test_cybertoolkit.py
+├── .github/workflows/
+│   ├── tests.yml
+│   └── codeql.yml
+├── docs/
+├── tests/
+│   ├── test_cybertoolkit.py
+│   ├── test_cybertoolkit_ioc.py
+│   ├── test_cybertoolkit_plus.py
+│   ├── test_cybertoolkit_triage.py
+│   └── test_cybertoolkit_web_audit.py
 ├── cybertoolkit.py
+├── cybertoolkit_plus.py
+├── cybertoolkit_triage.py
+├── cybertoolkit_ioc.py
+├── cybertoolkit_web_audit.py
+├── pyproject.toml
 ├── README.md
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
-├── SECURITY.md
-└── pyproject.toml
+└── SECURITY.md
 ```
 
 ## Principles and limitations
