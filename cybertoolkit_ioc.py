@@ -32,12 +32,12 @@ def extract_iocs(text: str) -> dict[str, list[str]]:
         if address.version == 4 and candidate not in ips:
             ips.append(candidate)
 
-    domains = list(dict.fromkeys(match.lower() for match in DOMAIN.findall(text)))
+    ipv6: list[str] = []\n    for candidate in IPV6.findall(text):\n        try:\n            address = ipaddress.ip_address(candidate)\n        except ValueError:\n            continue\n        normalized = address.compressed.lower()\n        if address.version == 6 and normalized not in ipv6:\n            ipv6.append(normalized)\n\n    domains = list(dict.fromkeys(match.lower() for match in DOMAIN.findall(text)))
     hashes = {
         kind: list(dict.fromkeys(match.lower() for match in pattern.findall(text)))
         for kind, pattern in HASHES.items()
     }
-    return {"ipv4": ips, "domains": domains, "hashes": hashes}
+    return {"ipv4": ips, "ipv6": ipv6, "domains": domains, "hashes": hashes}
 
 
 def main(argv: list[str] | None = None) -> int:
