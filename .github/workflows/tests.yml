@@ -31,7 +31,7 @@ jobs:
       - name: Install package
         run: python -m pip install --no-deps .
       - name: Compile source and tests
-        run: python -m compileall -q cybertoolkit.py cybertoolkit_plus.py cybertoolkit_triage.py tests
+        run: python -m compileall -q cybertoolkit.py cybertoolkit_plus.py cybertoolkit_triage.py cybertoolkit_ioc.py tests
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Check package metadata
@@ -65,4 +65,4 @@ jobs:
           cybertoolkit-triage hash --help
           cybertoolkit-triage manifest --help
           cybertoolkit-triage verify --help
-          cybertoolkit-triage log-audit --help
+          cybertoolkit-triage log-audit --help\n          cybertoolkit-ioc --help
