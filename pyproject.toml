@@ -14,9 +14,10 @@ dependencies = []
 cybertoolkit = "cybertoolkit:main"
 cybertoolkit-plus = "cybertoolkit_plus:main"
 cybertoolkit-triage = "cybertoolkit_triage:main"
+cybertoolkit-ioc = "cybertoolkit_ioc:main"
 
 [tool.setuptools]
-py-modules = ["cybertoolkit", "cybertoolkit_plus", "cybertoolkit_triage"]
+py-modules = ["cybertoolkit", "cybertoolkit_plus", "cybertoolkit_triage", "cybertoolkit_ioc"]
 
 [tool.ruff]
 line-length = 88
