@@ -67,3 +67,4 @@ jobs:
           cybertoolkit-triage verify --help
           cybertoolkit-triage log-audit --help
           cybertoolkit-ioc --help
+          cybertoolkit-web-audit --help
