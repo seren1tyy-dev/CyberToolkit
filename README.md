@@ -48,7 +48,7 @@ cybertoolkit gui
 
 If you prefer not to install it, run commands with `python cybertoolkit.py`.
 
-### Offline IOC extraction\n\nExtract indicators from a local text report without contacting external services. IPv4 and IPv6 addresses are validated, domains are normalized to lowercase, and MD5/SHA-1/SHA-256 hashes are deduplicated. Input is limited to 16 MiB.\n\n```bash\ncybertoolkit-ioc ./incident-notes.txt\n```\n\nThe output is JSON. Extraction is heuristic: review context before treating a match as an indicator.\n\n## Offline IOC extraction
+## Offline IOC extraction\n\nExtract indicators from a local text report without contacting external services. IPv4 and IPv6 addresses are validated, domains are normalized to lowercase, and MD5/SHA-1/SHA-256 hashes are deduplicated. Input is limited to 16 MiB.\n\n```bash\ncybertoolkit-ioc ./incident-notes.txt\n```\n\nThe output is JSON. Extraction is heuristic: review context before treating a match as an indicator.\n\n## Offline IOC extraction
 
 Extract indicators from a local text report without contacting external services. IPv4 and IPv6 addresses are validated, IPv6 values are normalized, domains are lowercased, and MD5/SHA-1/SHA-256 hashes are deduplicated. Input is limited to 16 MiB.
 
