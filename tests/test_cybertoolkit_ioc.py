@@ -19,6 +19,10 @@ class TestIOCExtraction(unittest.TestCase):
             result["hashes"], {"md5": [md5], "sha1": [sha1], "sha256": [sha256]}
         )
 
+    def test_normalizes_common_defanged_domain_separators(self):
+        result = extract_iocs("Indicators: example[.]com and update(.)example[.]org")
+        self.assertEqual(result["domains"], ["example.com", "update.example.org"])
+
     def test_does_not_extract_email_domain_as_host(self):
         self.assertEqual(extract_iocs("contact analyst@example.com")["domains"], [])
 
