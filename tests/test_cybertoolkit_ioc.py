@@ -19,8 +19,24 @@ class TestIOCExtraction(unittest.TestCase):
             result["hashes"], {"md5": [md5], "sha1": [sha1], "sha256": [sha256]}
         )
 
+    def test_normalizes_common_defanged_domain_separators(self):
+        result = extract_iocs("Indicators: example[.]com and update(.)example[.]org")
+        self.assertEqual(result["domains"], ["example.com", "update.example.org"])
+
     def test_does_not_extract_email_domain_as_host(self):
         self.assertEqual(extract_iocs("contact analyst@example.com")["domains"], [])
+
+    def test_cli_rejects_file_over_read_limit(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from cybertoolkit_ioc import MAX_INPUT_BYTES, main
+
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "oversized.txt"
+            with source.open("wb") as stream:
+                stream.truncate(MAX_INPUT_BYTES + 1)
+            with self.assertRaises(SystemExit):
+                main([str(source)])
 
     def test_extracts_unique_ipv6_addresses_and_ignores_invalid_tokens(self):
         result = extract_iocs(
