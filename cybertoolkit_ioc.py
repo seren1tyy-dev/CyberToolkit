@@ -59,7 +59,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.file.stat().st_size > MAX_INPUT_BYTES:
         parser.error("input exceeds the 16 MiB safety limit")
     try:
-        content = args.file.read_text(encoding="utf-8", errors="replace")
+        # Bound the actual read too: the file can grow after stat() returns.
+        with args.file.open("rb") as stream:
+            raw = stream.read(MAX_INPUT_BYTES + 1)
+        if len(raw) > MAX_INPUT_BYTES:
+            parser.error("input exceeds the 16 MiB safety limit")
+        content = raw.decode("utf-8", errors="replace")
     except OSError as exc:
         parser.error(str(exc))
     print(json.dumps(extract_iocs(content), indent=2))
