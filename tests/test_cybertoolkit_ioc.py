@@ -26,6 +26,10 @@ class TestIOCExtraction(unittest.TestCase):
     def test_does_not_extract_email_domain_as_host(self):
         self.assertEqual(extract_iocs("contact analyst@example.com")["domains"], [])
 
+    def test_normalizes_defanged_domain_variants(self):
+        result = extract_iocs("example[.]com api(.)example[.]org")
+        self.assertEqual(result["domains"], ["example.com", "api.example.org"])
+
     def test_extracts_unique_ipv6_addresses_and_ignores_invalid_tokens(self):
         result = extract_iocs(
             "router [2001:0db8:0:0:0:0:0:1], repeat 2001:db8::1 and invalid 2001:db8::zz"
